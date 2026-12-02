@@ -1,52 +1,39 @@
-/**
- * Copyright 2021-present, Facebook, Inc. All rights reserved.
- *
- * This source code is licensed under the BSD-style license found in the
- * LICENSE file in the root directory of this source tree.
- */
 
 "use strict";
 
-const redis = require('redis');
-const config = require('./config');
+const redis = require("redis");
+const config = require("./config");
 
-const client = redis.createClient({
-  socket: {
-    host: config.redisHost,
-    port: config.redisPort
-  }
+const client = redis.createClient(
+  config.redisUrl
+    ? { url: config.redisUrl }
+    : {
+        socket: {
+          host: config.redisHost,
+          port: config.redisPort
+        }
+      }
+);
+
+client.on("error", (err) => {
+  console.error("Redis Client Error:", err.message);
 });
 
-client.on('error', (err) => {
-  console.error('Redis Client Error', err);
+client.on("ready", () => {
+  console.log("Redis connection ready");
 });
 
-client.connect();
+const connection = client.connect();
 
 module.exports = class Cache {
-    static async insert(key) {
-        /**
-         * As of when this was written, the redis client doesn't support
-         * setting a TTL on members of the set dataytype. Instead, we'll
-         * use the standard hash map with a dummy value to mimic one.
-        */
-        await client.set(key, "");
+  static async insert(key) {
+    await connection;
+    await client.set(key, "", { EX: 15 });
+  }
 
-        // Assume that most "delivered / read" webhooks will happen within
-        // 15 seconds.
-        await client.expire(key, 15);
-    }
-
-    static async remove(key) {
-        let resp = await client.del(key);
-
-        /**
-         * Optionally, your application can measure / report the ingress latency
-         * from Cloud API webhooks via Redis's TTL.
-         * Ex.
-         *      someLoggingFunc(client.ttl(key));
-        */
-
-        return resp > 0;
-    }
-}
+  static async remove(key) {
+    await connection;
+    const response = await client.del(key);
+    return response > 0;
+  }
+};
