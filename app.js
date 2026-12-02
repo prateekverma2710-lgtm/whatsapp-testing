@@ -51,6 +51,10 @@ app.post('/webhook', (req, res) => {
         const value = change.value;
         if (value) {
           const senderPhoneNumberId = value.metadata.phone_number_id;
+          
+          console.log(
+                      "Incoming WhatsApp Phone Number ID:",
+                      senderPhoneNumberId );
 
           if (value.statuses) {
             value.statuses.forEach(status => {
