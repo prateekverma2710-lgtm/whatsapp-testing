@@ -54,8 +54,9 @@ app.post('/webhook', (req, res) => {
           
           console.log(
                       "Incoming WhatsApp Phone Number ID:",
-                      senderPhoneNumberId );
-
+                      senderPhoneNumberId 
+            );
+          console.log("Webhook Display Phone Number:", value.metadata.display_phone_number); 
           if (value.statuses) {
             value.statuses.forEach(status => {
               // Handle message status updates
