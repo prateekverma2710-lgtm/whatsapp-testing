@@ -35,6 +35,7 @@ module.exports = Object.freeze({
   appSecret: process.env.APP_SECRET,
   accessToken: process.env.ACCESS_TOKEN,
   verifyToken: process.env.VERIFY_TOKEN,
+  phoneNumberId: process.env.PHONE_NUMBER_ID,
 
   // Media IDs
   groceriesMediaId: getMediaId("GROCERIES_MEDIA_ID"),

@@ -50,7 +50,7 @@ app.post('/webhook', (req, res) => {
       entry.changes.forEach(change => {
         const value = change.value;
         if (value) {
-          const senderPhoneNumberId = value.metadata.phone_number_id;
+          const senderPhoneNumberId = config.phoneNumberId || value.metadata.phone_number_id;
           
           console.log(
                       "Incoming WhatsApp Phone Number ID:",
