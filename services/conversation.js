@@ -15,7 +15,7 @@ const Message = require('./message');
 const Status = require('./status');
 const Cache = require('./redis');
 
-function await sendTryOutDemoMessage(messageId, senderPhoneNumberId, recipientPhoneNumber, messageBody) {
+function sendTryOutDemoMessage(messageId, senderPhoneNumberId, recipientPhoneNumber, messageBody) {
   return GraphApi.messageWithInteractiveReply(
     messageId,
     senderPhoneNumberId,
