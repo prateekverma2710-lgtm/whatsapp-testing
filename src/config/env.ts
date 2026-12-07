@@ -1,0 +1,56 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+dotenv.config();
+
+const booleanFromEnv = z
+  .string()
+  .optional()
+  .transform((val) => {
+    if (val === undefined || val === '') return undefined;
+    return val.toLowerCase() === 'true' || val === '1';
+  });
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(8080),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+
+  ADMIN_API_KEY: z.string().default(''),
+
+  META_ACCESS_TOKEN: z.string().default(''),
+  META_APP_SECRET: z.string().default(''),
+  META_VERIFY_TOKEN: z.string().default(''),
+  META_APP_ID: z.string().default(''),
+  META_WABA_ID: z.string().default(''),
+  META_PHONE_NUMBER_ID: z.string().default(''),
+  META_GRAPH_API_VERSION: z.string().default('v22.0'),
+
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+  CONVERSATION_TTL_SECONDS: z.coerce.number().int().positive().default(86400),
+  DEDUP_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+
+  ALLOWED_TEST_NUMBERS: z.string().default(''),
+  AUTO_REPLY_ENABLED: booleanFromEnv.transform((v) => v ?? true),
+  MARK_INCOMING_AS_READ: booleanFromEnv.transform((v) => v ?? true),
+});
+
+export type EnvConfig = z.infer<typeof envSchema>;
+
+export function normalizePhoneNumber(phone: string): string {
+  return phone.replace(/[^\d]/g, '');
+}
+
+export function parseAllowedTestNumbers(raw: string): string[] {
+  if (!raw.trim()) return [];
+  return raw
+    .split(',')
+    .map((entry) => normalizePhoneNumber(entry.trim()))
+    .filter((entry) => entry.length > 0);
+}
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): EnvConfig {
+  return envSchema.parse(source);
+}
+
+export const env: EnvConfig = loadEnv();

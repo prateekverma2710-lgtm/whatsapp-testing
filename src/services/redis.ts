@@ -1,0 +1,268 @@
+import Redis from 'ioredis';
+import { env, normalizePhoneNumber } from '../config/env';
+import type {
+  ConversationState,
+  TemporaryMessageInfo,
+  WabaTemplate,
+  WebhookMessageStatus,
+} from '../types/whatsapp';
+import { logger } from '../utils/logger';
+
+const KEY_PREFIX = 'wa:';
+const DEDUP_PREFIX = `${KEY_PREFIX}dedup:`;
+const CONV_PREFIX = `${KEY_PREFIX}conv:`;
+const STATUS_PREFIX = `${KEY_PREFIX}status:`;
+const TEMPLATE_CACHE_KEY = `${KEY_PREFIX}templates:cache`;
+
+const MAX_RECENT_MESSAGES = 20;
+const TEMPLATE_CACHE_TTL_SECONDS = 300;
+
+export class RedisService {
+  private client: Redis | null = null;
+
+  constructor(customClient?: Redis) {
+    if (customClient) {
+      this.client = customClient;
+    }
+  }
+
+  public getClient(): Redis {
+    if (!this.client) {
+      const isTls = env.REDIS_URL.startsWith('rediss://');
+      this.client = new Redis(env.REDIS_URL, {
+        maxRetriesPerRequest: 2,
+        enableReadyCheck: true,
+        lazyConnect: true,
+        ...(isTls ? { tls: { rejectUnauthorized: false } } : {}),
+        retryStrategy: (times) => {
+          if (times > 5) return null;
+          return Math.min(times * 200, 2000);
+        },
+      });
+
+      this.client.on('error', (err) => {
+        logger.error({ err: err.message }, 'Redis client error');
+      });
+
+      this.client.on('ready', () => {
+        logger.info('Redis connection ready');
+      });
+    }
+
+    return this.client;
+  }
+
+  public async connect(): Promise<void> {
+    const client = this.getClient();
+    if (client.status === 'wait') {
+      await client.connect();
+    }
+  }
+
+  public async disconnect(): Promise<void> {
+    if (this.client && this.client.status !== 'end') {
+      await this.client.quit();
+      this.client = null;
+    }
+  }
+
+  public async ping(): Promise<{ connected: boolean; latencyMs?: number; error?: string }> {
+    const start = Date.now();
+    try {
+      const client = this.getClient();
+      if (client.status === 'wait') {
+        await client.connect();
+      }
+      const pong = await client.ping();
+      return {
+        connected: pong === 'PONG',
+        latencyMs: Date.now() - start,
+      };
+    } catch (error) {
+      return {
+        connected: false,
+        error: error instanceof Error ? error.message : 'Unknown Redis error',
+      };
+    }
+  }
+
+  /**
+   * Atomically marks an event ID as seen for DEDUP_TTL_SECONDS.
+   * Returns true if this is a NEW event, false if it is a duplicate.
+   */
+  public async acquireEventLock(eventId: string): Promise<boolean> {
+    const client = this.getClient();
+    const key = `${DEDUP_PREFIX}${eventId}`;
+    const result = await client.set(key, '1', 'EX', env.DEDUP_TTL_SECONDS, 'NX');
+    return result === 'OK';
+  }
+
+  public async getConversation(phone: string): Promise<ConversationState | null> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return null;
+    const client = this.getClient();
+    const raw = await client.get(`${CONV_PREFIX}${normalized}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as ConversationState;
+  }
+
+  public async listConversations(): Promise<ConversationState[]> {
+    const client = this.getClient();
+    const keys: string[] = [];
+    let cursor = '0';
+
+    do {
+      const [nextCursor, batch] = await client.scan(
+        cursor,
+        'MATCH',
+        `${CONV_PREFIX}*`,
+        'COUNT',
+        100
+      );
+      cursor = nextCursor;
+      keys.push(...batch);
+    } while (cursor !== '0');
+
+    if (keys.length === 0) return [];
+
+    const values = await client.mget(...keys);
+    const conversations: ConversationState[] = [];
+
+    for (const val of values) {
+      if (val) {
+        conversations.push(JSON.parse(val) as ConversationState);
+      }
+    }
+
+    return conversations.sort(
+      (a, b) =>
+        new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
+    );
+  }
+
+  public async recordMessage(
+    phone: string,
+    message: TemporaryMessageInfo,
+    contactName?: string
+  ): Promise<ConversationState> {
+    const normalized = normalizePhoneNumber(phone);
+    const client = this.getClient();
+    const key = `${CONV_PREFIX}${normalized}`;
+
+    const existing = await this.getConversation(normalized);
+    const nowIso = new Date().toISOString();
+    const expiresAtIso = new Date(
+      Date.now() + env.CONVERSATION_TTL_SECONDS * 1000
+    ).toISOString();
+
+    const recentMessages = [
+      ...(existing?.recentMessages ?? []),
+      message,
+    ].slice(-MAX_RECENT_MESSAGES);
+
+    const updated: ConversationState = {
+      phone: normalized,
+      contactName: contactName ?? existing?.contactName,
+      lastDirection: message.direction,
+      lastMessageType: message.type,
+      lastMessagePreview: message.preview,
+      lastMessageAt: nowIso,
+      sessionExpiresAt: expiresAtIso,
+      messageCount: (existing?.messageCount ?? 0) + 1,
+      lastIncomingMessageId:
+        message.direction === 'inbound'
+          ? message.id
+          : existing?.lastIncomingMessageId,
+      lastOutgoingMessageId:
+        message.direction === 'outbound'
+          ? message.id
+          : existing?.lastOutgoingMessageId,
+      lastDeliveryStatus:
+        message.direction === 'outbound'
+          ? message.status ?? 'sent'
+          : existing?.lastDeliveryStatus,
+      recentMessages,
+    };
+
+    await client.set(
+      key,
+      JSON.stringify(updated),
+      'EX',
+      env.CONVERSATION_TTL_SECONDS
+    );
+
+    return updated;
+  }
+
+  public async updateMessageStatus(status: WebhookMessageStatus): Promise<void> {
+    const client = this.getClient();
+    const statusKey = `${STATUS_PREFIX}${status.id}`;
+
+    await client.set(
+      statusKey,
+      JSON.stringify(status),
+      'EX',
+      env.CONVERSATION_TTL_SECONDS
+    );
+
+    const normalized = normalizePhoneNumber(status.recipient_id);
+    if (!normalized) return;
+
+    const existing = await this.getConversation(normalized);
+    if (!existing) return;
+
+    const updatedMessages = existing.recentMessages.map((msg) =>
+      msg.id === status.id
+        ? {
+            ...msg,
+            status: status.status,
+            ...(status.errors ? { errors: status.errors } : {}),
+          }
+        : msg
+    );
+
+    const updated: ConversationState = {
+      ...existing,
+      lastDeliveryStatus:
+        existing.lastOutgoingMessageId === status.id
+          ? status.status
+          : existing.lastDeliveryStatus,
+      recentMessages: updatedMessages,
+    };
+
+    await client.set(
+      `${CONV_PREFIX}${normalized}`,
+      JSON.stringify(updated),
+      'EX',
+      env.CONVERSATION_TTL_SECONDS
+    );
+  }
+
+  public async getMessageStatus(
+    messageId: string
+  ): Promise<WebhookMessageStatus | null> {
+    const client = this.getClient();
+    const raw = await client.get(`${STATUS_PREFIX}${messageId}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as WebhookMessageStatus;
+  }
+
+  public async cacheTemplates(templates: WabaTemplate[]): Promise<void> {
+    const client = this.getClient();
+    await client.set(
+      TEMPLATE_CACHE_KEY,
+      JSON.stringify(templates),
+      'EX',
+      TEMPLATE_CACHE_TTL_SECONDS
+    );
+  }
+
+  public async getCachedTemplates(): Promise<WabaTemplate[] | null> {
+    const client = this.getClient();
+    const raw = await client.get(TEMPLATE_CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as WabaTemplate[];
+  }
+}
+
+export const redisService = new RedisService();
