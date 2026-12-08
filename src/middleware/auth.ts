@@ -11,13 +11,16 @@ function timingSafeEqualString(a: string, b: string): boolean {
 }
 
 export function requireAdminAuth(req: Request, _res: Response, next: NextFunction): void {
-  const configuredKey = env.ADMIN_API_KEY;
-  if (!configuredKey) {
+  const validTokens = [env.META_ACCESS_TOKEN, env.ADMIN_API_KEY].filter(
+    (t) => t.length > 0
+  );
+
+  if (validTokens.length === 0) {
     next(
       new AppError(
-        'ADMIN_API_KEY is not configured on the server',
+        'Neither META_ACCESS_TOKEN nor ADMIN_API_KEY is configured on the server',
         503,
-        'ADMIN_AUTH_UNCONFIGURED'
+        'AUTH_UNCONFIGURED'
       )
     );
     return;
@@ -33,8 +36,12 @@ export function requireAdminAuth(req: Request, _res: Response, next: NextFunctio
     providedKey = apiKeyHeader.trim();
   }
 
-  if (!providedKey || !timingSafeEqualString(providedKey, configuredKey)) {
-    next(new UnauthorizedError('Invalid or missing administrative API credentials'));
+  const isAuthorized =
+    providedKey !== undefined &&
+    validTokens.some((token) => timingSafeEqualString(providedKey, token));
+
+  if (!isAuthorized) {
+    next(new UnauthorizedError('Invalid or missing API token'));
     return;
   }
 

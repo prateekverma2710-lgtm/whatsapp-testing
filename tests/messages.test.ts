@@ -22,6 +22,38 @@ describe('Messages API (/api/v1/messages)', () => {
     expect(res.status).toBe(401);
   });
 
+  it('authenticates using META_ACCESS_TOKEN even when ADMIN_API_KEY is empty', async () => {
+    env.ADMIN_API_KEY = '';
+    env.META_ACCESS_TOKEN = 'meta-system-user-token';
+    vi.spyOn(metaGraphApi, 'sendTextMessage').mockResolvedValue({
+      messaging_product: 'whatsapp',
+      messages: [{ id: 'wamid.meta_auth' }],
+    });
+    vi.spyOn(redisService, 'recordMessage').mockResolvedValue({
+      phone: '919876543210',
+      lastDirection: 'outbound',
+      lastMessageType: 'text',
+      lastMessagePreview: 'Hi',
+      lastMessageAt: new Date().toISOString(),
+      sessionExpiresAt: new Date().toISOString(),
+      messageCount: 1,
+      recentMessages: [],
+    });
+
+    const app = createApp();
+    const res = await request(app)
+      .post('/api/v1/messages/send')
+      .set('Authorization', 'Bearer meta-system-user-token')
+      .send({
+        to: '919876543210',
+        type: 'text',
+        text: 'Hi',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.messageId).toBe('wamid.meta_auth');
+  });
+
   it('rejects recipients outside ALLOWED_TEST_NUMBERS with 403', async () => {
     const app = createApp();
     const res = await request(app)
