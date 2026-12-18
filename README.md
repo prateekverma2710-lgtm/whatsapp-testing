@@ -12,7 +12,6 @@ A standalone Node.js + TypeScript + Express.js backend for testing real-world Me
 - **State & Deduplication:** Redis (`ioredis`) — temporary state only with TTLs
 - **Validation & Logging:** Zod, Pino (`pino`, `pino-http`)
 - **Security:** `X-Hub-Signature-256` HMAC verification, `ADMIN_API_KEY` auth, Helmet, CORS, rate limiting
-- **Testing:** Vitest + Supertest
 
 ---
 
@@ -23,27 +22,25 @@ src/
   app.ts                        # Express app setup, middleware, routes
   server.ts                     # HTTP server startup & graceful shutdown
   config/env.ts                 # Zod-validated environment configuration
+  controllers/                  # Express request validation & service orchestration
   middleware/
     auth.ts                     # Bearer / x-api-key admin authentication
     errorHandler.ts             # Centralized error & Zod formatting
     rateLimiter.ts              # API & webhook rate limiters
     webhookSignature.ts         # X-Hub-Signature-256 raw-body verification
-  routes/
-    healthRoutes.ts             # /api/v1/health, /redis, /meta
-    messageRoutes.ts            # /api/v1/messages/send, /send-template
-    templateRoutes.ts           # /api/v1/templates, /sync
-    conversationRoutes.ts       # /api/v1/conversations, /:phone
-    webhookRoutes.ts            # /webhooks/meta/whatsapp (GET & POST)
+  routes/                       # Versioned Express routers (/api/v1/*, /webhooks/*)
   services/
-    metaGraphApi.ts             # Meta Graph API client & rate-limit/error handling
+    metaGraphApi.ts             # Meta Graph API client, retries, pagination & error normalization
     redis.ts                    # ioredis client, dedup locks, TTL conversation state
     recipientPolicy.ts          # ALLOWED_TEST_NUMBERS enforcement
     webhookProcessor.ts         # Async incoming message & status processor
-  types/whatsapp.ts             # TypeScript interfaces for Graph API & webhooks
+  types/
+    whatsapp.ts                 # Core WhatsApp & webhook interfaces
+    metaApi.ts                  # Extended Meta Graph API request/response interfaces
   utils/
     errors.ts                   # Typed AppError hierarchy
     logger.ts                   # Pino logger with secret redaction
-tests/                          # Vitest + Supertest unit & integration tests
+    validation.ts               # Shared Zod & parameter helpers
 ```
 
 ---
@@ -74,6 +71,8 @@ Fill in the variables:
 - `META_WABA_ID`: Your WhatsApp Business Account ID.
 - `META_PHONE_NUMBER_ID`: Your registered company WhatsApp Phone Number ID.
 - `META_GRAPH_API_VERSION`: e.g., `v22.0`.
+- `META_API_TIMEOUT_MS`: Optional Graph API request timeout in milliseconds (default `15000`).
+- `META_API_MAX_RETRIES`: Optional retry count for transient Graph API errors (default `2`, max `5`).
 - `REDIS_URL`: Local Redis (`redis://localhost:6379`) or Render external Redis URL (`rediss://...`).
 - `ALLOWED_TEST_NUMBERS`: Comma-separated list of permitted test recipient numbers (e.g., `919876543210`).
 
@@ -91,12 +90,11 @@ ngrok http 8080
 
 Use `https://<your-ngrok-domain>/webhooks/meta/whatsapp` as the Callback URL in Meta Developer Dashboard.
 
-### 5. Run typecheck, build, and tests
+### 5. Run typecheck and build
 
 ```bash
 npm run typecheck
 npm run build
-npm test
 ```
 
 ---
@@ -151,24 +149,40 @@ All `/api/v1/messages/*`, `/api/v1/templates/*`, and `/api/v1/conversations/*` e
 - `GET /api/v1/health/meta` — Meta Graph API & phone number status
 
 ### Messaging
-- `POST /api/v1/messages/send` — Send text or interactive (button/list) message
-  ```bash
-  curl -X POST http://localhost:8080/api/v1/messages/send \
-    -H "Authorization: Bearer $ADMIN_API_KEY" \
-    -H "Content-Type: application/json" \
-    -d '{"to":"919876543210","type":"text","text":"Hello from company WhatsApp!"}'
-  ```
+- `POST /api/v1/messages/send` — Send text, interactive, media, location, contacts, or reaction messages
 - `POST /api/v1/messages/send-template` — Preview (`"previewOnly": true`) or send an approved template
-  ```bash
-  curl -X POST http://localhost:8080/api/v1/messages/send-template \
-    -H "Authorization: Bearer $ADMIN_API_KEY" \
-    -H "Content-Type: application/json" \
-    -d '{"to":"919876543210","templateName":"hello_world","languageCode":"en_US","previewOnly":false}'
-  ```
+- `POST /api/v1/messages/mark-read` — Mark an incoming message as read
+- `POST /api/v1/messages/marketing` — Send marketing template messages (`marketing_messages`)
+
+### Media
+- `POST /api/v1/media/upload` — Upload media (`fileBase64`, `mimeType`) to Meta Cloud API
+- `GET /api/v1/media/:mediaId` — Retrieve temporary media URL & metadata
+- `GET /api/v1/media/:mediaId/download` — Download media binary via authenticated Meta media URL
+- `DELETE /api/v1/media/:mediaId` — Delete uploaded media
 
 ### Templates
 - `GET /api/v1/templates` (supports `?status=APPROVED`) — List templates with approval status
 - `POST /api/v1/templates/sync` — Force-sync templates from Meta WABA
+- `POST /api/v1/templates` — Create a message template
+- `GET /api/v1/templates/:templateId` — Get template by ID
+- `POST /api/v1/templates/:templateId` — Edit an existing template
+- `DELETE /api/v1/templates?name=...` — Delete template by name / HSM ID
+
+### Business Profile, Phone Numbers & WABA Management
+- `GET/POST /api/v1/business-profile` & `/api/v1/business-profile/:profileId` — Manage WhatsApp Business Profile
+- `GET/POST /api/v1/phone-numbers` & `/api/v1/phone-numbers/:phoneNumberId` — List, create, inspect, update phone numbers
+- `POST /api/v1/phone-numbers/:phoneNumberId/register|deregister|request-code|verify-code` — Registration & OTP verification
+- `GET/POST /api/v1/phone-numbers/:phoneNumberId/settings|encryption|commerce-settings|compliance-info|official-business-account` — Phone settings & compliance
+- `POST /api/v1/phone-numbers/:phoneNumberId/conversational-automation` & `GET /api/v1/bots/:botId` — Conversational automation
+- `GET /api/v1/phone-numbers/:phoneNumberId/message-history` & `GET /api/v1/message-history/:messageHistoryId/events` — Message history
+- `GET/POST /api/v1/waba`, `GET /api/v1/waba/activities`, `GET/POST/DELETE /api/v1/waba/subscriptions`, `GET/POST/DELETE /api/v1/waba/users`, `GET /api/v1/users/:userId/assigned-wabas`
+- `GET /api/v1/businesses/:businessId`, `/owned-wabas`, `/client-wabas`, `/extended-credits`, `GET /api/v1/apps/:appId/connected-client-businesses`
+
+### QR Codes, Flows, Calling & Blocked Users
+- `GET/POST /api/v1/qr-codes`, `GET/DELETE /api/v1/qr-codes/:codeId`
+- `GET/POST /api/v1/flows`, `POST /api/v1/flows/migrate`, `GET/POST/DELETE /api/v1/flows/:flowId`, `GET/POST /api/v1/flows/:flowId/assets`, `POST /api/v1/flows/:flowId/publish|deprecate`
+- `GET /api/v1/calls/permissions`, `POST /api/v1/calls`
+- `GET/POST/DELETE /api/v1/block-users`
 
 ### Conversations (Temporary Redis State)
 - `GET /api/v1/conversations` — List active temporary conversations

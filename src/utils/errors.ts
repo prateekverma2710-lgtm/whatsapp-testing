@@ -51,26 +51,35 @@ export class RateLimitError extends AppError {
   }
 }
 
+export interface MetaApiErrorDetails {
+  httpStatus?: number;
+  metaErrorCode?: number;
+  metaErrorSubcode?: number;
+  fbtraceId?: string;
+  type?: string;
+  isTransient?: boolean;
+  errorUserTitle?: string;
+  errorUserMsg?: string;
+  retryAfterSeconds?: number;
+  errorData?: unknown;
+}
+
 export class MetaApiError extends AppError {
   public readonly metaErrorCode?: number;
   public readonly metaErrorSubcode?: number;
   public readonly fbtraceId?: string;
+  public readonly isTransient?: boolean;
 
   constructor(
     message: string,
     statusCode = 502,
-    details?: {
-      metaErrorCode?: number;
-      metaErrorSubcode?: number;
-      fbtraceId?: string;
-      type?: string;
-      errorData?: unknown;
-    }
+    details?: MetaApiErrorDetails
   ) {
     const code = statusCode === 429 ? 'META_RATE_LIMIT' : 'META_API_ERROR';
     super(message, statusCode, code, details);
     this.metaErrorCode = details?.metaErrorCode;
     this.metaErrorSubcode = details?.metaErrorSubcode;
     this.fbtraceId = details?.fbtraceId;
+    this.isTransient = details?.isTransient;
   }
 }

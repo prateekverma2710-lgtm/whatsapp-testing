@@ -5,6 +5,4 @@ dist
 !.env.example
 .git
 .DS_Store
-coverage
-tests
 whatsapp-business-jaspers-market

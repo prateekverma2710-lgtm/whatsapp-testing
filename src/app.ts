@@ -2,14 +2,30 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
+import { getConnectedClientBusinesses } from './controllers/businessController';
+import {
+  getBotDetails,
+  getMessageHistoryEvents,
+} from './controllers/phoneNumberController';
+import { getAssignedWabasForUser } from './controllers/wabaController';
 import { env } from './config/env';
+import { requireAdminAuth } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { apiRateLimiter } from './middleware/rateLimiter';
 import type { RequestWithRawBody } from './middleware/webhookSignature';
+import blockUsersRoutes from './routes/blockUsersRoutes';
+import businessProfileRoutes from './routes/businessProfileRoutes';
+import businessRoutes from './routes/businessRoutes';
+import callingRoutes from './routes/callingRoutes';
 import conversationRoutes from './routes/conversationRoutes';
+import flowRoutes from './routes/flowRoutes';
 import healthRoutes from './routes/healthRoutes';
+import mediaRoutes from './routes/mediaRoutes';
 import messageRoutes from './routes/messageRoutes';
+import phoneNumberRoutes from './routes/phoneNumberRoutes';
+import qrCodeRoutes from './routes/qrCodeRoutes';
 import templateRoutes from './routes/templateRoutes';
+import wabaRoutes from './routes/wabaRoutes';
 import webhookRoutes from './routes/webhookRoutes';
 import { logger } from './utils/logger';
 
@@ -33,7 +49,7 @@ export function createApp(): Express {
 
   app.use(
     express.json({
-      limit: '2mb',
+      limit: '16mb',
       verify: (req, _res, buf) => {
         (req as RequestWithRawBody).rawBody = buf;
       },
@@ -49,6 +65,32 @@ export function createApp(): Express {
   app.use('/api/v1/messages', messageRoutes);
   app.use('/api/v1/templates', templateRoutes);
   app.use('/api/v1/conversations', conversationRoutes);
+  app.use('/api/v1/media', mediaRoutes);
+  app.use('/api/v1/qr-codes', qrCodeRoutes);
+  app.use('/api/v1/business-profile', businessProfileRoutes);
+  app.use('/api/v1/phone-numbers', phoneNumberRoutes);
+  app.use('/api/v1/waba', wabaRoutes);
+  app.use('/api/v1/businesses', businessRoutes);
+  app.use('/api/v1/flows', flowRoutes);
+  app.use('/api/v1/calls', callingRoutes);
+  app.use('/api/v1/block-users', blockUsersRoutes);
+
+  app.get(
+    '/api/v1/apps/:appId/connected-client-businesses',
+    requireAdminAuth,
+    getConnectedClientBusinesses
+  );
+  app.get(
+    '/api/v1/users/:userId/assigned-wabas',
+    requireAdminAuth,
+    getAssignedWabasForUser
+  );
+  app.get(
+    '/api/v1/message-history/:messageHistoryId/events',
+    requireAdminAuth,
+    getMessageHistoryEvents
+  );
+  app.get('/api/v1/bots/:botId', requireAdminAuth, getBotDetails);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
