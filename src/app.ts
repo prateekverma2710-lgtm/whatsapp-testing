@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -27,7 +28,7 @@ import qrCodeRoutes from './routes/qrCodeRoutes';
 import templateRoutes from './routes/templateRoutes';
 import wabaRoutes from './routes/wabaRoutes';
 import webhookRoutes from './routes/webhookRoutes';
-import { logger } from './utils/logger';
+import { logger, sanitizeUrlForLog } from './utils/logger';
 
 export function createApp(): Express {
   const app = express();
@@ -40,13 +41,52 @@ export function createApp(): Express {
     app.use(
       pinoHttp({
         logger,
+        genReqId: (req, res) => {
+          const headerId = req.headers['x-request-id'];
+          const existing =
+            typeof headerId === 'string' && headerId.trim().length > 0
+              ? headerId.trim().slice(0, 128)
+              : undefined;
+          const requestId = existing ?? crypto.randomUUID();
+          res.setHeader('X-Request-Id', requestId);
+          return requestId;
+        },
         autoLogging: {
           ignore: (req) => req.url === '/api/v1/health',
+        },
+        customLogLevel: (_req, res, err) => {
+          if (err || res.statusCode >= 500) return 'error';
+          if (res.statusCode >= 400) return 'warn';
+          return 'info';
+        },
+        customProps: (req) => {
+          const url = req.url ?? '';
+          const isWebhook = url === '/webhook' || url.startsWith('/webhook?');
+          return {
+            event: isWebhook ? 'webhook.http_request' : 'payyantra.api.request',
+            requestId: req.id,
+          };
+        },
+        customSuccessMessage: (req, res, responseTime) => {
+          const targetUrl = sanitizeUrlForLog(req.url ?? '');
+          const label =
+            req.url === '/webhook' || req.url?.startsWith('/webhook?')
+              ? 'Webhook'
+              : 'PayYantra API';
+          return `${label} ${req.method} ${targetUrl} -> ${res.statusCode} (${responseTime}ms)`;
+        },
+        customErrorMessage: (req, res, err) => {
+          const targetUrl = sanitizeUrlForLog(req.url ?? '');
+          const label =
+            req.url === '/webhook' || req.url?.startsWith('/webhook?')
+              ? 'Webhook'
+              : 'PayYantra API';
+          return `${label} ${req.method} ${targetUrl} failed -> ${res.statusCode}: ${err.message}`;
         },
         serializers: {
           req(req: { url?: string; query?: Record<string, unknown> }) {
             if (typeof req.url === 'string') {
-              req.url = req.url.replace(/([?&]hub\.verify_token=)[^&]*/gi, '$1[REDACTED]');
+              req.url = sanitizeUrlForLog(req.url);
             }
             if (req.query && typeof req.query === 'object' && 'hub.verify_token' in req.query) {
               req.query = {

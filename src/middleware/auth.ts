@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { env } from '../config/env';
 import { AppError, UnauthorizedError } from '../utils/errors';
+import { logger, sanitizeUrlForLog } from '../utils/logger';
 
 function timingSafeEqualString(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
@@ -16,6 +17,15 @@ export function requireAdminAuth(req: Request, _res: Response, next: NextFunctio
   );
 
   if (validTokens.length === 0) {
+    logger.error(
+      {
+        event: 'auth.unconfigured',
+        requestId: req.id,
+        method: req.method,
+        path: sanitizeUrlForLog(req.path),
+      },
+      'Admin authentication failed: no server tokens configured'
+    );
     next(
       new AppError(
         'Neither META_ACCESS_TOKEN nor ADMIN_API_KEY is configured on the server',
@@ -41,6 +51,16 @@ export function requireAdminAuth(req: Request, _res: Response, next: NextFunctio
     validTokens.some((token) => timingSafeEqualString(providedKey, token));
 
   if (!isAuthorized) {
+    logger.warn(
+      {
+        event: 'auth.failed',
+        requestId: req.id,
+        method: req.method,
+        path: sanitizeUrlForLog(req.path),
+        reason: providedKey ? 'invalid_token' : 'missing_token',
+      },
+      'PayYantra API authentication failed'
+    );
     next(new UnauthorizedError('Invalid or missing API token'));
     return;
   }

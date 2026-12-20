@@ -1,7 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { redisService } from './services/redis';
-import { logger } from './utils/logger';
+import { formatErrorForLog, logger } from './utils/logger';
 
 async function startServer(): Promise<void> {
   const app = createApp();
@@ -10,7 +10,10 @@ async function startServer(): Promise<void> {
     await redisService.connect();
   } catch (err) {
     logger.warn(
-      { err: err instanceof Error ? err.message : err },
+      {
+        event: 'app.redis_startup_warning',
+        error: formatErrorForLog(err),
+      },
       'Initial Redis connection failed; server will still start and retry on demand'
     );
   }
@@ -18,11 +21,13 @@ async function startServer(): Promise<void> {
   const server = app.listen(env.PORT, () => {
     logger.info(
       {
+        event: 'app.startup',
         port: env.PORT,
         env: env.NODE_ENV,
         graphApiVersion: env.META_GRAPH_API_VERSION,
+        webhookPath: '/webhook',
       },
-      'WhatsApp Cloud API Testing Platform listening'
+      'PayYantra WhatsApp Cloud Testing Platform started'
     );
   });
 
@@ -31,16 +36,20 @@ async function startServer(): Promise<void> {
   const shutdown = async (signal: string) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
-    logger.info({ signal }, 'Graceful shutdown initiated');
+    logger.info({ event: 'app.shutdown_initiated', signal }, 'Graceful shutdown initiated');
 
     server.close(async () => {
       try {
         await redisService.disconnect();
-        logger.info('Shutdown complete');
+        logger.info({ event: 'app.shutdown_completed', signal }, 'Graceful shutdown complete');
         process.exit(0);
       } catch (err) {
         logger.error(
-          { err: err instanceof Error ? err.message : err },
+          {
+            event: 'app.shutdown_error',
+            signal,
+            error: formatErrorForLog(err),
+          },
           'Error during shutdown'
         );
         process.exit(1);
@@ -48,7 +57,10 @@ async function startServer(): Promise<void> {
     });
 
     setTimeout(() => {
-      logger.error('Forced shutdown after timeout');
+      logger.error(
+        { event: 'app.shutdown_timeout', signal, timeoutMs: 10_000 },
+        'Forced shutdown after timeout'
+      );
       process.exit(1);
     }, 10_000).unref();
   };

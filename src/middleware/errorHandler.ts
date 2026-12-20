@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { AppError } from '../utils/errors';
-import { logger } from '../utils/logger';
+import { AppError, MetaApiError } from '../utils/errors';
+import { formatErrorForLog, logger, sanitizeUrlForLog } from '../utils/logger';
 
 export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json({
@@ -32,19 +32,16 @@ export function errorHandler(
   }
 
   if (err instanceof AppError) {
-    if (!err.isOperational || err.statusCode >= 500) {
+    if (!(err instanceof MetaApiError) && (!err.isOperational || err.statusCode >= 500)) {
       logger.error(
         {
-          err: {
-            name: err.name,
-            message: err.message,
-            code: err.code,
-            statusCode: err.statusCode,
-          },
-          path: req.path,
+          event: 'api.operational_error',
+          requestId: req.id,
           method: req.method,
+          path: sanitizeUrlForLog(req.path),
+          error: formatErrorForLog(err),
         },
-        'Operational/server error'
+        `API operational error (${err.code})`
       );
     }
 
@@ -73,15 +70,14 @@ export function errorHandler(
 
   logger.error(
     {
-      err: {
-        name: err.name,
-        message: err.message,
-        stack: err.stack,
-      },
-      path: req.path,
+      event: 'api.unhandled_error',
+      requestId: req.id,
       method: req.method,
+      path: sanitizeUrlForLog(req.path),
+      error: formatErrorForLog(err),
+      ...(err.stack ? { stack: err.stack } : {}),
     },
-    'Unhandled error'
+    'Unhandled server error'
   );
 
   res.status(500).json({

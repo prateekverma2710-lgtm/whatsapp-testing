@@ -10,6 +10,7 @@ import type {
   TemplateMessagePayload,
 } from '../types/whatsapp';
 import { ValidationError } from '../utils/errors';
+import { logger, maskPhoneNumber } from '../utils/logger';
 import { numericIdSchema } from '../utils/validation';
 
 const interactiveButtonSchema = z.object({
@@ -413,6 +414,17 @@ export async function sendMessage(
     const messageId = metaResponse.messages?.[0]?.id ?? `out_${Date.now()}`;
     await recordOutboundMessage(recipient, messageId, recordedType, preview);
 
+    logger.info(
+      {
+        event: 'whatsapp.message.sent',
+        requestId: req.id,
+        messageId,
+        recipient: maskPhoneNumber(recipient),
+        type: recordedType,
+      },
+      'WhatsApp message sent'
+    );
+
     res.status(200).json({
       success: true,
       data: {
@@ -454,6 +466,16 @@ export async function sendTemplateMessage(
     };
 
     if (parsed.previewOnly) {
+      logger.info(
+        {
+          event: 'whatsapp.template.previewed',
+          requestId: req.id,
+          recipient: maskPhoneNumber(recipient),
+          templateName: parsed.templateName,
+          languageCode: parsed.languageCode,
+        },
+        'WhatsApp template message previewed'
+      );
       res.status(200).json({
         success: true,
         data: {
@@ -494,6 +516,18 @@ export async function sendTemplateMessage(
       messageId,
       'template',
       `[Template: ${parsed.templateName} (${parsed.languageCode})]`
+    );
+
+    logger.info(
+      {
+        event: 'whatsapp.template.sent',
+        requestId: req.id,
+        messageId,
+        recipient: maskPhoneNumber(recipient),
+        templateName: parsed.templateName,
+        languageCode: parsed.languageCode,
+      },
+      'WhatsApp template message sent'
     );
 
     res.status(200).json({
@@ -571,6 +605,18 @@ export async function sendMarketingMessage(
       messageId,
       'marketing_template',
       `[Marketing Template: ${parsed.templateName} (${parsed.languageCode})]`
+    );
+
+    logger.info(
+      {
+        event: 'whatsapp.marketing_template.sent',
+        requestId: req.id,
+        messageId,
+        recipient: maskPhoneNumber(recipient),
+        templateName: parsed.templateName,
+        languageCode: parsed.languageCode,
+      },
+      'WhatsApp marketing template message sent'
     );
 
     res.status(200).json({

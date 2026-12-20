@@ -4,7 +4,7 @@ import { webhookRateLimiter } from '../middleware/rateLimiter';
 import { verifyMetaSignature } from '../middleware/webhookSignature';
 import { processWebhookPayload } from '../services/webhookProcessor';
 import type { WebhookPayload } from '../types/whatsapp';
-import { logger } from '../utils/logger';
+import { formatErrorForLog, logger } from '../utils/logger';
 
 const router = Router();
 
@@ -20,12 +20,27 @@ router.get('/', webhookRateLimiter, (req: Request, res: Response) => {
     token === env.META_VERIFY_TOKEN &&
     typeof challenge === 'string'
   ) {
-    logger.info('Meta webhook verification succeeded');
+    logger.info(
+      {
+        event: 'webhook.verification.succeeded',
+        requestId: req.id,
+      },
+      'Meta webhook verification succeeded'
+    );
     res.status(200).type('text/plain').send(challenge);
     return;
   }
 
-  logger.warn({ mode }, 'Meta webhook verification failed');
+  logger.warn(
+    {
+      event: 'webhook.verification.failed',
+      requestId: req.id,
+      mode: typeof mode === 'string' ? mode : undefined,
+      hasToken: typeof token === 'string' && token.length > 0,
+      hasChallenge: typeof challenge === 'string',
+    },
+    'Meta webhook verification failed'
+  );
   res.sendStatus(403);
 });
 
@@ -35,14 +50,19 @@ router.post(
   verifyMetaSignature,
   (req: Request, res: Response) => {
     const payload = req.body as WebhookPayload;
+    const requestId = req.id !== undefined ? String(req.id) : undefined;
 
     // Acknowledge immediately with HTTP 200 and process asynchronously
     res.status(200).type('text/plain').send('EVENT_RECEIVED');
 
     setImmediate(() => {
-      processWebhookPayload(payload).catch((err) => {
+      processWebhookPayload(payload, { requestId }).catch((err) => {
         logger.error(
-          { err: err instanceof Error ? err.message : err },
+          {
+            event: 'webhook.processing.failed',
+            requestId,
+            error: formatErrorForLog(err),
+          },
           'Async webhook processing failed'
         );
       });

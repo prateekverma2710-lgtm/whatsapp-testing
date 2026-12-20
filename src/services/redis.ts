@@ -6,7 +6,7 @@ import type {
   WabaTemplate,
   WebhookMessageStatus,
 } from '../types/whatsapp';
-import { logger } from '../utils/logger';
+import { formatErrorForLog, logger } from '../utils/logger';
 
 const KEY_PREFIX = 'wa:';
 const DEDUP_PREFIX = `${KEY_PREFIX}dedup:`;
@@ -41,11 +41,25 @@ export class RedisService {
       });
 
       this.client.on('error', (err) => {
-        logger.error({ err: err.message }, 'Redis client error');
+        logger.error(
+          {
+            event: 'redis.error',
+            error: formatErrorForLog(err),
+          },
+          'Redis client error'
+        );
       });
 
       this.client.on('ready', () => {
-        logger.info('Redis connection ready');
+        logger.info({ event: 'redis.connected', tls: isTls }, 'Redis connection ready');
+      });
+
+      this.client.on('reconnecting', (delayMs: number) => {
+        logger.warn({ event: 'redis.reconnecting', delayMs }, 'Redis client reconnecting');
+      });
+
+      this.client.on('end', () => {
+        logger.info({ event: 'redis.disconnected' }, 'Redis connection closed');
       });
     }
 

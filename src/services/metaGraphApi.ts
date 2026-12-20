@@ -81,7 +81,7 @@ import type {
   WabaTemplate,
 } from '../types/whatsapp';
 import { AppError, MetaApiError, ValidationError } from '../utils/errors';
-import { logger } from '../utils/logger';
+import { logger, sanitizeUrlForLog } from '../utils/logger';
 
 const META_RATE_LIMIT_CODES = new Set([4, 17, 32, 613, 80007, 130429, 131048, 131056]);
 const RETRYABLE_HTTP_STATUSES = new Set([500, 502, 503, 504]);
@@ -237,14 +237,17 @@ export class MetaGraphApiService {
 
       logger.error(
         {
+          event: 'meta.api.request_failed',
           operation,
           httpStatus,
+          errorCode: statusCode === 429 ? 'META_RATE_LIMIT' : 'META_API_ERROR',
           metaErrorCode: metaErr?.code,
           metaErrorSubcode: metaErr?.error_subcode,
           fbtraceId: metaErr?.fbtrace_id,
           isTransient: metaErr?.is_transient,
           isRateLimit,
           retryAfterSeconds,
+          errorMessage: message,
         },
         'Meta Graph API request failed'
       );
@@ -289,21 +292,27 @@ export class MetaGraphApiService {
           },
         });
 
-        logger.debug(
+        const responseHeaders = (response.headers ?? {}) as Record<string, unknown>;
+        logger.info(
           {
+            event: 'meta.api.request_succeeded',
             operation: options.operation,
             method,
-            url: config.url,
+            endpoint: sanitizeUrlForLog(config.url ?? ''),
             status: response.status,
             durationMs: Date.now() - startedAt,
             attempt,
+            fbtraceId:
+              typeof responseHeaders['x-fb-trace-id'] === 'string'
+                ? responseHeaders['x-fb-trace-id']
+                : undefined,
           },
           'Meta Graph API request succeeded'
         );
 
         return {
           data: response.data,
-          headers: (response.headers ?? {}) as Record<string, unknown>,
+          headers: responseHeaders,
         };
       } catch (error) {
         const { retry, delayMs } = this.shouldRetryError(
@@ -315,9 +324,10 @@ export class MetaGraphApiService {
         if (retry) {
           logger.warn(
             {
+              event: 'meta.api.request_retry',
               operation: options.operation,
               method,
-              url: config.url,
+              endpoint: sanitizeUrlForLog(config.url ?? ''),
               attempt: attempt + 1,
               delayMs,
             },
@@ -387,15 +397,6 @@ export class MetaGraphApiService {
         data: payload,
       },
       { operation: 'postMessage', retryIdempotentNetworkErrors: false }
-    );
-
-    logger.info(
-      {
-        phoneNumberId: senderId,
-        messageId: data.messages?.[0]?.id,
-        type: payload.type ?? payload.status,
-      },
-      'Meta Graph API message request succeeded'
     );
 
     return data;
