@@ -8,7 +8,7 @@ import { logger } from '../utils/logger';
 
 const router = Router();
 
-router.get('/meta/whatsapp', webhookRateLimiter, (req: Request, res: Response) => {
+router.get('/', webhookRateLimiter, (req: Request, res: Response) => {
   const mode = req.query['hub.mode'];
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
@@ -30,7 +30,7 @@ router.get('/meta/whatsapp', webhookRateLimiter, (req: Request, res: Response) =
 });
 
 router.post(
-  '/meta/whatsapp',
+  '/',
   webhookRateLimiter,
   verifyMetaSignature,
   (req: Request, res: Response) => {

@@ -43,6 +43,20 @@ export function createApp(): Express {
         autoLogging: {
           ignore: (req) => req.url === '/api/v1/health',
         },
+        serializers: {
+          req(req: { url?: string; query?: Record<string, unknown> }) {
+            if (typeof req.url === 'string') {
+              req.url = req.url.replace(/([?&]hub\.verify_token=)[^&]*/gi, '$1[REDACTED]');
+            }
+            if (req.query && typeof req.query === 'object' && 'hub.verify_token' in req.query) {
+              req.query = {
+                ...req.query,
+                'hub.verify_token': '[REDACTED]',
+              };
+            }
+            return req;
+          },
+        },
       })
     );
   }
@@ -58,7 +72,7 @@ export function createApp(): Express {
 
   app.use(express.urlencoded({ extended: true }));
 
-  app.use('/webhooks', webhookRoutes);
+  app.use('/webhook', webhookRoutes);
 
   app.use('/api/v1', apiRateLimiter);
   app.use('/api/v1/health', healthRoutes);

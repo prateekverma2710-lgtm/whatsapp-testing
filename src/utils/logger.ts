@@ -8,6 +8,7 @@ export const logger = pino({
       'req.headers.authorization',
       'req.headers["x-api-key"]',
       'req.headers["x-hub-signature-256"]',
+      'req.query["hub.verify_token"]',
       'accessToken',
       'appSecret',
       'verifyToken',

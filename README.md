@@ -28,7 +28,7 @@ src/
     errorHandler.ts             # Centralized error & Zod formatting
     rateLimiter.ts              # API & webhook rate limiters
     webhookSignature.ts         # X-Hub-Signature-256 raw-body verification
-  routes/                       # Versioned Express routers (/api/v1/*, /webhooks/*)
+  routes/                       # Versioned Express routers (/api/v1/*, /webhook)
   services/
     metaGraphApi.ts             # Meta Graph API client, retries, pagination & error normalization
     redis.ts                    # ioredis client, dedup locks, TTL conversation state
@@ -88,7 +88,7 @@ npm run dev
 ngrok http 8080
 ```
 
-Use `https://<your-ngrok-domain>/webhooks/meta/whatsapp` as the Callback URL in Meta Developer Dashboard.
+Use `https://whatsapp-testing-a43r.onrender.com/webhook` (or `https://<your-ngrok-domain>/webhook` for local tunnels) as the Callback URL in Meta Developer Dashboard.
 
 ### 5. Run typecheck and build
 
@@ -111,7 +111,7 @@ npm run build
 3. **Configure Webhooks:**
    - Go to **WhatsApp -> Configuration -> Webhook**.
    - Click **Edit**:
-     - **Callback URL:** `https://<your-render-or-ngrok-host>/webhooks/meta/whatsapp`
+     - **Callback URL:** `https://whatsapp-testing-a43r.onrender.com/webhook`
      - **Verify token:** Exact value of `META_VERIFY_TOKEN` in your `.env` / Render env vars.
    - Click **Verify and save**.
    - Under **Webhook fields**, click **Manage** and subscribe to **`messages`** (this delivers both incoming messages and message delivery/read/failed statuses).
@@ -189,5 +189,5 @@ All `/api/v1/messages/*`, `/api/v1/templates/*`, and `/api/v1/conversations/*` e
 - `GET /api/v1/conversations/:phone` — Inspect conversation state & recent delivery statuses
 
 ### Webhooks
-- `GET /webhooks/meta/whatsapp` — Meta verification handshake
-- `POST /webhooks/meta/whatsapp` — Meta incoming messages & status events (`X-Hub-Signature-256` verified)
+- `GET /webhook` — Meta verification handshake
+- `POST /webhook` — Meta incoming messages & status events (`X-Hub-Signature-256` verified)
