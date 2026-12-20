@@ -242,7 +242,7 @@ async function sendAutoReply(
 
     const replyBody = parsed.interactiveReplyId
       ? `Received your selection: "${parsed.interactiveReplyTitle}" (id: ${parsed.interactiveReplyId})`
-      : `Echo from WhatsApp Testing Platform (${parsed.type}): ${parsed.preview}`;
+      : `Welcome to PayYantra: Future of Intelligent Orchestration`;
 
     const response = await metaGraphApi.sendTextMessage(parsed.from, replyBody, {
       phoneNumberId,
