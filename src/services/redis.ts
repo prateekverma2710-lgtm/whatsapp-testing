@@ -370,6 +370,22 @@ export class RedisService {
         : {}),
       phone: normalized,
       contactName: contactName ?? existing?.contactName,
+      ...(existing?.language ? { language: existing.language } : {}),
+      ...(existing?.conversationState ? { conversationState: existing.conversationState } : {}),
+      ...(existing?.previousState ? { previousState: existing.previousState } : {}),
+      ...(existing?.selectedMenuOption ? { selectedMenuOption: existing.selectedMenuOption } : {}),
+      ...(existing?.pendingProtectedAction
+        ? { pendingProtectedAction: existing.pendingProtectedAction }
+        : {}),
+      ...(existing?.otpVerified !== undefined ? { otpVerified: existing.otpVerified } : {}),
+      ...(existing?.otpExpiresAt ? { otpExpiresAt: existing.otpExpiresAt } : {}),
+      ...(existing?.otpAttempts !== undefined ? { otpAttempts: existing.otpAttempts } : {}),
+      ...(existing?.otpLastSentAt ? { otpLastSentAt: existing.otpLastSentAt } : {}),
+      ...(existing?.authExpiresAt ? { authExpiresAt: existing.authExpiresAt } : {}),
+      ...(existing?.selectedCollectionPeriod
+        ? { selectedCollectionPeriod: existing.selectedCollectionPeriod }
+        : {}),
+      ...(existing?.selectedDateRange ? { selectedDateRange: existing.selectedDateRange } : {}),
       lastDirection: message.direction,
       lastMessageType: message.type,
       lastMessagePreview: message.preview,
@@ -383,10 +399,17 @@ export class RedisService {
         message.direction === 'inbound'
           ? message.id
           : existing?.lastIncomingMessageId,
+      lastIncomingMessageTimestamp:
+        message.direction === 'inbound'
+          ? message.timestamp
+          : existing?.lastIncomingMessageTimestamp,
       lastOutgoingMessageId:
         message.direction === 'outbound'
           ? message.id
           : existing?.lastOutgoingMessageId,
+      ...(existing?.lastStateTransitionAt
+        ? { lastStateTransitionAt: existing.lastStateTransitionAt }
+        : {}),
       lastDeliveryStatus:
         message.direction === 'outbound'
           ? message.status ?? 'sent'
@@ -425,6 +448,33 @@ export class RedisService {
         'New WhatsApp conversation session started'
       );
     }
+
+    return updated;
+  }
+
+  public async updateConversationState(
+    phone: string,
+    patch: Partial<ConversationState>
+  ): Promise<ConversationState | null> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return null;
+
+    const existing = await this.getConversation(normalized);
+    if (!existing) return null;
+
+    const client = this.getClient();
+    const updated: ConversationState = {
+      ...existing,
+      ...patch,
+      phone: normalized,
+    };
+
+    await client.set(
+      `${CONV_PREFIX}${normalized}`,
+      JSON.stringify(updated),
+      'EX',
+      env.CONVERSATION_TTL_SECONDS
+    );
 
     return updated;
   }

@@ -260,6 +260,36 @@ export interface TemporaryMessageInfo {
   errors?: WebhookStatusError[];
 }
 
+export type SupportedLanguage = 'en' | 'hi';
+
+export type ConversationFlowState =
+  | 'WELCOME'
+  | 'LANGUAGE_SELECTION'
+  | 'MAIN_MENU'
+  | 'ADDITIONAL_OPTIONS'
+  | 'OTP_PENDING'
+  | 'OTP_VERIFIED'
+  | 'COLLECTION_PERIOD_SELECTION'
+  | 'COLLECTION_RESULT'
+  | 'SETTLEMENT_MENU'
+  | 'SETTLEMENT_RESULT';
+
+export type CollectionPeriodId =
+  | 'PERIOD_TODAY'
+  | 'PERIOD_YESTERDAY'
+  | 'PERIOD_LAST_7_DAYS'
+  | 'PERIOD_THIS_MONTH'
+  | 'PERIOD_LAST_MONTH';
+
+export interface DateRangeSelection {
+  period: CollectionPeriodId;
+  startDate: string;
+  endDate: string;
+  startIso: string;
+  endIso: string;
+  timezone: string;
+}
+
 export interface ConversationState {
   sessionId?: string;
   sessionStartedAt?: string;
@@ -267,6 +297,18 @@ export interface ConversationState {
   phoneNumberId?: string;
   phone: string;
   contactName?: string;
+  language?: SupportedLanguage;
+  conversationState?: ConversationFlowState;
+  previousState?: ConversationFlowState;
+  selectedMenuOption?: string;
+  pendingProtectedAction?: 'MENU_COLLECTION' | 'MENU_SETTLEMENT';
+  otpVerified?: boolean;
+  otpExpiresAt?: string;
+  otpAttempts?: number;
+  otpLastSentAt?: string;
+  authExpiresAt?: string;
+  selectedCollectionPeriod?: CollectionPeriodId;
+  selectedDateRange?: DateRangeSelection;
   lastDirection: 'inbound' | 'outbound';
   lastMessageType: string;
   lastMessagePreview: string;
@@ -275,7 +317,9 @@ export interface ConversationState {
   customerServiceWindowExpiresAt?: string;
   messageCount: number;
   lastIncomingMessageId?: string;
+  lastIncomingMessageTimestamp?: string;
   lastOutgoingMessageId?: string;
+  lastStateTransitionAt?: string;
   lastDeliveryStatus?: string;
   lastDetectedIntent?: string;
   lastProcessingStatus?: string;

@@ -33,6 +33,23 @@ const envSchema = z.object({
   DEDUP_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
   SESSION_IDLE_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(1800),
 
+  // OTP & Authentication Configuration
+  OTP_TEST_MODE: booleanFromEnv.transform((v) => v ?? false),
+  OTP_SESSION_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+  OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(5),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().max(10).default(5),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),
+
+  // Business & Future PayYantra API Configuration
+  BUSINESS_TIMEZONE: z.string().default('Asia/Kolkata'),
+  PAYYANTRA_API_BASE_URL: z.string().default(''),
+  PAYYANTRA_API_KEY: z.string().default(''),
+  PAYYANTRA_API_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+
+  // Optional Approved Template Fallback when 24h Window is Closed (Error 131047)
+  WHATSAPP_REENGAGEMENT_TEMPLATE_NAME: z.string().default(''),
+  WHATSAPP_REENGAGEMENT_TEMPLATE_LANG: z.string().default('en_US'),
+
   ALLOWED_TEST_NUMBERS: z.string().default(''),
   AUTO_REPLY_ENABLED: booleanFromEnv.transform((v) => v ?? true),
   MARK_INCOMING_AS_READ: booleanFromEnv.transform((v) => v ?? true),

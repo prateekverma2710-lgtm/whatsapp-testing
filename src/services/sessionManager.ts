@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { getLanguagePack } from '../config/languages';
 import type { ConversationState } from '../types/whatsapp';
 import { formatErrorForLog, logger, maskPhoneNumber } from '../utils/logger';
 import { metaGraphApi } from './metaGraphApi';
@@ -76,6 +77,7 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
       const maskedPhone = maskPhoneNumber(phone);
       const sessionId = conversation.sessionId;
       const phoneNumberId = conversation.phoneNumberId || env.META_PHONE_NUMBER_ID;
+      const closingMessage = getLanguagePack(conversation.language).sessionClosedMessage;
 
       const within24HourWindow =
         Number.isFinite(lastInboundMs) &&
@@ -89,7 +91,7 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
         recipientPermitted
       ) {
         try {
-          const response = await metaGraphApi.sendTextMessage(phone, SESSION_CLOSED_MESSAGE, {
+          const response = await metaGraphApi.sendTextMessage(phone, closingMessage, {
             phoneNumberId,
           });
 

@@ -177,38 +177,53 @@ async function handleIncomingMessage(
 
   await redisService.withPhoneLock(parsed.from, async () => {
     const sessionCheck = await redisService.getActiveSessionState(parsed.from);
+    const currentState = sessionCheck.state;
+
+    // Guard against stale out-of-order webhook deliveries for an existing session
+    if (currentState?.lastIncomingMessageTimestamp) {
+      const incomingTs = Number(parsed.timestamp);
+      const lastTs = Number(currentState.lastIncomingMessageTimestamp);
+      if (Number.isFinite(incomingTs) && Number.isFinite(lastTs) && incomingTs < lastTs) {
+        logger.warn(
+          {
+            event: 'whatsapp.message.out_of_order_ignored',
+            requestId,
+            sessionId: currentState.sessionId,
+            messageId: parsed.id,
+            from: maskedFrom,
+          },
+          'Ignoring out-of-order older incoming message'
+        );
+        return;
+      }
+    }
+
     const metaPrompts = await getMetaIcebreakerPrompts(phoneNumberId, requestId);
     const detection = detectIntent(parsed, metaPrompts, undefined, {
       hasActiveSession: sessionCheck.active,
-      validInteractiveMessageIds: sessionCheck.state?.interactiveMessageIds,
+      currentState: currentState?.conversationState,
+      validInteractiveMessageIds: currentState?.interactiveMessageIds,
     });
 
-    const selectedOptionId = parsed.interactiveReplyId ?? detection.matchedPromptId;
-    const selectedOptionTitle = parsed.interactiveReplyTitle ?? detection.matchedPrompt;
+    // If customer greets ("Hi" / "Hello" / "Start" / etc.) during an existing session,
+    // cleanly reset the previous session so a fresh session begins.
+    if (detection.intent === 'GREETING' && currentState) {
+      await redisService.killSession(parsed.from, currentState);
+    }
 
-    logger.info(
-      {
-        event: 'whatsapp.message.received',
-        requestId,
-        messageId: parsed.id,
-        from: maskedFrom,
-        phoneNumberId,
-        type: parsed.type,
-        intent: detection.intent,
-        intentSource: detection.source,
-        selectedOptionId,
-        hasContent: parsed.preview.length > 0,
-      },
-      'Incoming WhatsApp message received'
-    );
+    const selectedOptionId = detection.selectedOptionId ?? parsed.interactiveReplyId;
+    const selectedOptionTitle =
+      parsed.interactiveReplyTitle ?? detection.matchedPrompt;
+    const safePreview =
+      detection.intent === 'OTP_INPUT' ? '[OTP_SUBMITTED]' : parsed.preview;
 
-    await redisService.recordMessage(
+    const sessionState = await redisService.recordMessage(
       parsed.from,
       {
         id: parsed.id,
         direction: 'inbound',
         type: parsed.type,
-        preview: parsed.preview,
+        preview: safePreview,
         timestamp: parsed.timestamp,
         status: 'received',
         intent: detection.intent,
@@ -220,6 +235,22 @@ async function handleIncomingMessage(
       phoneNumberId
     );
 
+    logger.info(
+      {
+        event: 'webhook.message.received',
+        requestId,
+        sessionId: sessionState.sessionId,
+        from: maskedFrom,
+        messageId: parsed.id,
+        messageType: parsed.type,
+        selectedOptionId,
+        intent: detection.intent,
+        previousState: currentState?.conversationState ?? null,
+        newState: sessionState.conversationState ?? 'WELCOME',
+      },
+      'Incoming WhatsApp message received'
+    );
+
     if (env.MARK_INCOMING_AS_READ && phoneNumberId) {
       try {
         await metaGraphApi.markMessageAsRead(parsed.id, phoneNumberId);
@@ -228,6 +259,7 @@ async function handleIncomingMessage(
           {
             event: 'whatsapp.message.read_receipt_failed',
             requestId,
+            sessionId: sessionState.sessionId,
             messageId: parsed.id,
             error: formatErrorForLog(err),
           },
@@ -238,14 +270,14 @@ async function handleIncomingMessage(
 
     const finalStatus = await handleConversationTurn({
       parsed,
-      intent: detection.intent,
-      metaPrompts,
-      matchedPrompt: detection.matchedPrompt,
-      matchedPromptId: detection.matchedPromptId,
+      detection,
+      sessionState,
       phoneNumberId,
       contactName,
       requestId,
     });
+
+    const latestState = await redisService.getConversation(parsed.from).catch(() => null);
 
     await redisService
       .updateMessageProcessingStatus(parsed.from, parsed.id, finalStatus, detection.intent)
@@ -254,6 +286,7 @@ async function handleIncomingMessage(
           {
             event: 'whatsapp.message.status_persist_failed',
             requestId,
+            sessionId: sessionState.sessionId,
             messageId: parsed.id,
             processingStatus: finalStatus,
             error: formatErrorForLog(err),
@@ -261,5 +294,22 @@ async function handleIncomingMessage(
           'Failed to update incoming message processing status in Redis'
         );
       });
+
+    logger.info(
+      {
+        event: 'webhook.message.processed',
+        requestId,
+        sessionId: sessionState.sessionId,
+        from: maskedFrom,
+        messageId: parsed.id,
+        messageType: parsed.type,
+        selectedOptionId,
+        intent: detection.intent,
+        previousState: currentState?.conversationState ?? null,
+        newState: latestState?.conversationState ?? sessionState.conversationState ?? 'WELCOME',
+        processingStatus: finalStatus,
+      },
+      'Incoming WhatsApp message processed'
+    );
   });
 }

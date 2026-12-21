@@ -13,10 +13,10 @@ export const logger = pino({
   ...(isDevelopment
     ? {}
     : {
-        formatters: {
-          level: (label: string) => ({ level: label }),
-        },
-      }),
+      formatters: {
+        level: (label: string) => ({ level: label }),
+      },
+    }),
   redact: {
     paths: [
       'req.headers.authorization',
@@ -37,6 +37,13 @@ export const logger = pino({
       'META_VERIFY_TOKEN',
       'ADMIN_API_KEY',
       'REDIS_URL',
+      'PAYYANTRA_API_KEY',
+      'otp',
+      '*.otp',
+      'otpCode',
+      '*.otpCode',
+      'enteredOtp',
+      '*.enteredOtp',
       'pin',
       '*.pin',
       'password',
@@ -56,14 +63,14 @@ export const logger = pino({
   },
   transport: isDevelopment
     ? {
-        target: 'pino-pretty',
-        options: {
-          colorize: true,
-          translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l',
-          ignore: 'pid,hostname',
-          singleLine: false,
-        },
-      }
+      target: 'pino-pretty',
+      options: {
+        colorize: true,
+        translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l',
+        ignore: 'pid,hostname',
+        singleLine: false,
+      },
+    }
     : undefined,
 });
 

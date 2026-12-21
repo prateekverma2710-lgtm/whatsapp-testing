@@ -1,191 +1,214 @@
-import type { InteractiveListSection } from '../types/whatsapp';
-import { buildMetaPromptId, type ConversationIntent } from './intentDetector';
-import { payyantraService, type PayYantraService } from './payyantraService';
-import type { ParsedIncomingMessage } from './webhookParser';
-
-export const PAYYANTRA_WELCOME_MESSAGE =
-  'Welcome to PayYantra: Future of Intelligent Orchestration!';
-export const PAYYANTRA_OPTIONS_BODY = 'Please choose an option below:';
-export const STALE_SESSION_EXPIRED_MESSAGE =
-  'Your previous session has ended, so that earlier option is no longer active.\nWelcome to PayYantra: Future of Intelligent Orchestration!';
-
-const MAX_REPLY_BUTTONS = 3;
-const MAX_REPLY_BUTTON_TITLE_LENGTH = 20;
-const MAX_LIST_ROWS = 10;
-const MAX_LIST_TITLE_LENGTH = 24;
-const MAX_LIST_DESCRIPTION_LENGTH = 72;
+import {
+  getLanguagePack,
+  NAVIGATION_OPTION_IDS,
+  OTP_ACTION_IDS,
+  WELCOME_MESSAGES,
+} from '../config/languages';
+import type { InteractiveListSection, SupportedLanguage } from '../types/whatsapp';
 
 export type OutgoingConversationAction =
   | {
-    kind: 'text';
-    body: string;
-    recordType: 'text';
-    preview: string;
-  }
+      kind: 'text';
+      body: string;
+      recordType: 'text';
+      preview: string;
+    }
   | {
-    kind: 'interactive_buttons';
-    bodyText: string;
-    buttons: Array<{ id: string; title: string }>;
-    recordType: 'interactive:button';
-    preview: string;
-  }
+      kind: 'interactive_buttons';
+      bodyText: string;
+      buttons: Array<{ id: string; title: string }>;
+      recordType: 'interactive:button';
+      preview: string;
+    }
   | {
-    kind: 'interactive_list';
-    bodyText: string;
-    buttonLabel: string;
-    sections: InteractiveListSection[];
-    recordType: 'interactive:list';
-    preview: string;
-  };
+      kind: 'interactive_list';
+      bodyText: string;
+      buttonLabel: string;
+      sections: InteractiveListSection[];
+      recordType: 'interactive:list';
+      preview: string;
+    };
 
-export interface ResponseGenerationInput {
-  parsed: ParsedIncomingMessage;
-  intent: ConversationIntent;
-  metaPrompts: readonly string[];
-  matchedPrompt?: string;
-  matchedPromptId?: string;
-  contactName?: string;
-  requestId?: string;
+function textAction(body: string): OutgoingConversationAction {
+  return {
+    kind: 'text',
+    body,
+    recordType: 'text',
+    preview: body,
+  };
 }
 
-function buildInteractiveActionFromMetaPrompts(
-  metaPrompts: readonly string[]
-): OutgoingConversationAction | null {
-  const prompts = metaPrompts.map((p) => p.trim()).filter((p) => p.length > 0);
-  if (prompts.length === 0) {
-    return null;
+export function buildWelcomeLanguageSequence(
+  prefixText?: string
+): OutgoingConversationAction[] {
+  const actions: OutgoingConversationAction[] = [];
+  if (prefixText) {
+    actions.push(textAction(prefixText));
   }
 
-  const fitsReplyButtons =
-    prompts.length <= MAX_REPLY_BUTTONS &&
-    prompts.every((p) => p.length <= MAX_REPLY_BUTTON_TITLE_LENGTH);
-
-  if (fitsReplyButtons) {
-    const buttons = prompts.map((prompt) => ({
-      id: buildMetaPromptId(prompt),
-      title: prompt,
-    }));
-
-    return {
-      kind: 'interactive_buttons',
-      bodyText: PAYYANTRA_OPTIONS_BODY,
-      buttons,
-      recordType: 'interactive:button',
-      preview: `[Interactive Buttons: ${prompts.join(' | ')}]`,
-    };
-  }
-
-  const boundedPrompts = prompts.slice(0, MAX_LIST_ROWS);
-  const rows = boundedPrompts.map((prompt, index) => {
-    const id = buildMetaPromptId(prompt);
-    if (prompt.length <= MAX_LIST_TITLE_LENGTH) {
-      return { id, title: prompt };
+  actions.push(
+    textAction(WELCOME_MESSAGES.line1),
+    textAction(WELCOME_MESSAGES.line2),
+    textAction(WELCOME_MESSAGES.line3),
+    {
+      kind: 'interactive_list',
+      bodyText: WELCOME_MESSAGES.languageListBody,
+      buttonLabel: WELCOME_MESSAGES.languageListButton,
+      sections: [
+        {
+          title: WELCOME_MESSAGES.languageListSectionTitle,
+          rows: WELCOME_MESSAGES.languageOptions.map((opt) => ({
+            id: opt.id,
+            title: opt.title,
+          })),
+        },
+      ],
+      recordType: 'interactive:list',
+      preview: `[Language List: ${WELCOME_MESSAGES.languageOptions.map((o) => o.title).join(' | ')}]`,
     }
-    return {
-      id,
-      title: `Option ${index + 1}`,
-      description: prompt.slice(0, MAX_LIST_DESCRIPTION_LENGTH),
-    };
-  });
+  );
 
-  return {
+  return actions;
+}
+
+export function buildMainMenuActions(
+  language: SupportedLanguage,
+  options?: { includeGreeting?: boolean; prefixText?: string }
+): OutgoingConversationAction[] {
+  const pack = getLanguagePack(language);
+  const actions: OutgoingConversationAction[] = [];
+
+  if (options?.prefixText) {
+    actions.push(textAction(options.prefixText));
+  }
+
+  if (options?.includeGreeting) {
+    actions.push(textAction(pack.greetingAfterLanguage));
+  }
+
+  actions.push({
     kind: 'interactive_list',
-    bodyText: PAYYANTRA_OPTIONS_BODY,
-    buttonLabel: 'Select Option',
+    bodyText: pack.mainMenuBody,
+    buttonLabel: pack.mainMenuButtonLabel,
     sections: [
       {
-        title: 'Options',
-        rows,
+        title: pack.mainMenuSectionTitle,
+        rows: pack.mainMenuOptions.map((opt) => ({
+          id: opt.id,
+          title: opt.title,
+          ...(opt.description ? { description: opt.description } : {}),
+        })),
       },
     ],
     recordType: 'interactive:list',
-    preview: `[Interactive List: ${boundedPrompts.join(' | ')}]`,
-  };
+    preview: `[Main Menu (${pack.code}): ${pack.mainMenuOptions.map((o) => o.title).join(' | ')}]`,
+  });
+
+  return actions;
 }
 
-/**
- * Generates the ordered sequence of WhatsApp responses for a detected intent
- * using only Icebreaker prompts fetched from Meta Suite.
- */
-export async function generateConversationResponses(
-  input: ResponseGenerationInput,
-  backendService: PayYantraService = payyantraService
-): Promise<OutgoingConversationAction[]> {
-  const {
-    parsed,
-    intent,
-    metaPrompts,
-    matchedPrompt,
-    matchedPromptId,
-    contactName,
-    requestId,
-  } = input;
-
-  if (intent === 'GREETING') {
-    const actions: OutgoingConversationAction[] = [
-      {
-        kind: 'text',
-        body: PAYYANTRA_WELCOME_MESSAGE,
-        recordType: 'text',
-        preview: PAYYANTRA_WELCOME_MESSAGE,
-      },
-    ];
-
-    const interactiveAction = buildInteractiveActionFromMetaPrompts(metaPrompts);
-    if (interactiveAction) {
-      actions.push(interactiveAction);
-    }
-
-    return actions;
+export function buildAdditionalOptionsActions(
+  language: SupportedLanguage,
+  prefixText?: string
+): OutgoingConversationAction[] {
+  const pack = getLanguagePack(language);
+  const actions: OutgoingConversationAction[] = [];
+  if (prefixText) {
+    actions.push(textAction(prefixText));
   }
 
-  if (intent === 'STALE_INTERACTIVE_SELECTION') {
-    const actions: OutgoingConversationAction[] = [
+  actions.push({
+    kind: 'interactive_list',
+    bodyText: pack.additionalOptionsBody,
+    buttonLabel: pack.additionalOptionsButtonLabel,
+    sections: [
       {
-        kind: 'text',
-        body: STALE_SESSION_EXPIRED_MESSAGE,
-        recordType: 'text',
-        preview: STALE_SESSION_EXPIRED_MESSAGE,
+        title: pack.additionalOptionsSectionTitle,
+        rows: pack.additionalOptions.map((opt) => ({
+          id: opt.id,
+          title: opt.title,
+          ...(opt.description ? { description: opt.description } : {}),
+        })),
       },
-    ];
+    ],
+    recordType: 'interactive:list',
+    preview: `[Additional Options (${pack.code}): ${pack.additionalOptions.map((o) => o.title).join(' | ')}]`,
+  });
 
-    const interactiveAction = buildInteractiveActionFromMetaPrompts(metaPrompts);
-    if (interactiveAction) {
-      actions.push(interactiveAction);
-    }
+  return actions;
+}
 
-    return actions;
-  }
-
-  if (intent === 'ICEBREAKER_SELECTION' && matchedPrompt) {
-    const result = await backendService.resolveOptionResponse({
-      customerPhone: parsed.from,
-      customerName: contactName,
-      messageId: parsed.id,
-      prompt: matchedPrompt,
-      promptId: matchedPromptId,
-      selectedOptionId: parsed.interactiveReplyId ?? matchedPromptId,
-      selectedOptionTitle: parsed.interactiveReplyTitle ?? matchedPrompt,
-      rawText: parsed.textBody,
-      requestId,
-    });
-
-    return [
-      {
-        kind: 'text',
-        body: result.replyText,
-        recordType: 'text',
-        preview: result.replyText,
-      },
-    ];
-  }
-
+export function buildOtpPromptActions(
+  language: SupportedLanguage,
+  bodyText: string
+): OutgoingConversationAction[] {
+  const pack = getLanguagePack(language);
   return [
     {
-      kind: 'text',
-      body: PAYYANTRA_WELCOME_MESSAGE,
-      recordType: 'text',
-      preview: PAYYANTRA_WELCOME_MESSAGE,
+      kind: 'interactive_buttons',
+      bodyText,
+      buttons: [
+        { id: OTP_ACTION_IDS.RESEND, title: pack.otpResendButtonTitle },
+        { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
+      ],
+      recordType: 'interactive:button',
+      preview: `[OTP Prompt (${pack.code}): Resend OTP | Main Menu]`,
     },
   ];
+}
+
+export function buildCollectionPeriodActions(
+  language: SupportedLanguage,
+  prefixText?: string
+): OutgoingConversationAction[] {
+  const pack = getLanguagePack(language);
+  const actions: OutgoingConversationAction[] = [];
+
+  if (prefixText) {
+    actions.push(textAction(prefixText));
+  }
+
+  actions.push(textAction(pack.collectionPrompt), {
+    kind: 'interactive_list',
+    bodyText: pack.collectionSectionTitle,
+    buttonLabel: pack.collectionButtonLabel,
+    sections: [
+      {
+        title: pack.collectionSectionTitle,
+        rows: pack.collectionPeriodOptions.map((opt) => ({
+          id: opt.id,
+          title: opt.title,
+        })),
+      },
+    ],
+    recordType: 'interactive:list',
+    preview: `[Collection Periods (${pack.code}): ${pack.collectionPeriodOptions.map((o) => o.title).join(' | ')}]`,
+  });
+
+  return actions;
+}
+
+export function buildNavigationResultActions(
+  language: SupportedLanguage,
+  resultMessages: readonly string[]
+): OutgoingConversationAction[] {
+  const pack = getLanguagePack(language);
+  const actions: OutgoingConversationAction[] = resultMessages.map((msg) => textAction(msg));
+
+  actions.push({
+    kind: 'interactive_buttons',
+    bodyText: pack.navigationBody,
+    buttons: [
+      { id: NAVIGATION_OPTION_IDS.CHANGE_OPTIONS, title: pack.navChangeOptionsTitle },
+      { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
+    ],
+    recordType: 'interactive:button',
+    preview: `[Navigation (${pack.code}): ${pack.navChangeOptionsTitle} | ${pack.navMainMenuTitle}]`,
+  });
+
+  return actions;
+}
+
+export function buildTextOnlyAction(body: string): OutgoingConversationAction[] {
+  return [textAction(body)];
 }
