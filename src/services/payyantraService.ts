@@ -1,5 +1,3 @@
-import { normalizeMatchText } from './intentDetector';
-
 export interface PayYantraIntentContext {
   customerPhone: string;
   customerName?: string;
@@ -26,32 +24,12 @@ export interface PayYantraService {
   resolveOptionResponse(context: PayYantraIntentContext): Promise<PayYantraResponseResult>;
 }
 
-const KNOWN_META_PROMPT_RESPONSES = new Map<string, string>([
-  [
-    normalizeMatchText('Where are You?'),
-    'PayYantra Innovations Pvt Ltd is here to help you with payment orchestration and related services.',
-  ],
-  [
-    normalizeMatchText('How are you?'),
-    'We are doing great! Thank you for connecting with PayYantra. How can we help you today?',
-  ],
-  [
-    normalizeMatchText('Can I help you?'),
-    'Absolutely! Please tell us what you need help with regarding PayYantra.',
-  ],
-]);
-
 export class StaticPayYantraService implements PayYantraService {
   public async resolveOptionResponse(
     context: PayYantraIntentContext
   ): Promise<PayYantraResponseResult> {
-    const normalizedPrompt = normalizeMatchText(context.prompt);
-    const knownReply = KNOWN_META_PROMPT_RESPONSES.get(normalizedPrompt);
-
     return {
-      replyText:
-        knownReply ??
-        `Thank you for selecting "${context.prompt}". PayYantra Innovations Pvt Ltd has received your request and will assist you shortly.`,
+      replyText: `Thank you for selecting "${context.prompt}". PayYantra Innovations Pvt Ltd has received your request and will assist you shortly.`,
       source: 'static',
     };
   }

@@ -4,7 +4,7 @@ import { payyantraService, type PayYantraService } from './payyantraService';
 import type { ParsedIncomingMessage } from './webhookParser';
 
 export const PAYYANTRA_WELCOME_MESSAGE =
-  'Welcome to PayYantra: Future of Intelligent Orchestration!\nPlease select an option to continue.';
+  'Welcome to PayYantra: Future of Intelligent Orchestration!';
 export const PAYYANTRA_OPTIONS_BODY = 'Please choose an option below:';
 
 const MAX_REPLY_BUTTONS = 3;
