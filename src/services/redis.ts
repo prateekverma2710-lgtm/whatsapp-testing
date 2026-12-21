@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { env, normalizePhoneNumber } from '../config/env';
+import type { ConversationalAutomationSettings } from '../types/metaApi';
 import type {
   ConversationState,
   TemporaryMessageInfo,
@@ -13,9 +14,11 @@ const DEDUP_PREFIX = `${KEY_PREFIX}dedup:`;
 const CONV_PREFIX = `${KEY_PREFIX}conv:`;
 const STATUS_PREFIX = `${KEY_PREFIX}status:`;
 const TEMPLATE_CACHE_KEY = `${KEY_PREFIX}templates:cache`;
+const CONVERSATIONAL_AUTOMATION_PREFIX = `${KEY_PREFIX}conv_auto:`;
 
 const MAX_RECENT_MESSAGES = 20;
 const TEMPLATE_CACHE_TTL_SECONDS = 300;
+const CONVERSATIONAL_AUTOMATION_CACHE_TTL_SECONDS = 300;
 
 export class RedisService {
   private client: Redis | null = null;
@@ -174,6 +177,16 @@ export class RedisService {
       message,
     ].slice(-MAX_RECENT_MESSAGES);
 
+    const inboundTsSeconds = Number(message.timestamp);
+    const windowExpiryIso =
+      message.direction === 'inbound'
+        ? new Date(
+            (Number.isFinite(inboundTsSeconds) && inboundTsSeconds > 0
+              ? inboundTsSeconds + 86400
+              : Math.floor(Date.now() / 1000) + 86400) * 1000
+          ).toISOString()
+        : existing?.customerServiceWindowExpiresAt;
+
     const updated: ConversationState = {
       phone: normalized,
       contactName: contactName ?? existing?.contactName,
@@ -182,6 +195,9 @@ export class RedisService {
       lastMessagePreview: message.preview,
       lastMessageAt: nowIso,
       sessionExpiresAt: expiresAtIso,
+      ...(windowExpiryIso
+        ? { customerServiceWindowExpiresAt: windowExpiryIso }
+        : {}),
       messageCount: (existing?.messageCount ?? 0) + 1,
       lastIncomingMessageId:
         message.direction === 'inbound'
@@ -195,6 +211,14 @@ export class RedisService {
         message.direction === 'outbound'
           ? message.status ?? 'sent'
           : existing?.lastDeliveryStatus,
+      lastDetectedIntent:
+        message.direction === 'inbound' && message.intent
+          ? message.intent
+          : existing?.lastDetectedIntent,
+      lastProcessingStatus:
+        message.direction === 'inbound' && message.processingStatus
+          ? message.processingStatus
+          : existing?.lastProcessingStatus,
       recentMessages,
     };
 
@@ -206,6 +230,49 @@ export class RedisService {
     );
 
     return updated;
+  }
+
+  public async updateMessageProcessingStatus(
+    phone: string,
+    messageId: string,
+    processingStatus: string,
+    intent?: string
+  ): Promise<void> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return;
+
+    const existing = await this.getConversation(normalized);
+    if (!existing) return;
+
+    const client = this.getClient();
+    const updatedMessages = existing.recentMessages.map((msg) =>
+      msg.id === messageId
+        ? {
+            ...msg,
+            processingStatus,
+            ...(intent !== undefined ? { intent } : {}),
+          }
+        : msg
+    );
+
+    const updated: ConversationState = {
+      ...existing,
+      lastProcessingStatus:
+        existing.lastIncomingMessageId === messageId
+          ? processingStatus
+          : existing.lastProcessingStatus,
+      ...(intent !== undefined && existing.lastIncomingMessageId === messageId
+        ? { lastDetectedIntent: intent }
+        : {}),
+      recentMessages: updatedMessages,
+    };
+
+    await client.set(
+      `${CONV_PREFIX}${normalized}`,
+      JSON.stringify(updated),
+      'EX',
+      env.CONVERSATION_TTL_SECONDS
+    );
   }
 
   public async updateMessageStatus(status: WebhookMessageStatus): Promise<void> {
@@ -276,6 +343,35 @@ export class RedisService {
     const raw = await client.get(TEMPLATE_CACHE_KEY);
     if (!raw) return null;
     return JSON.parse(raw) as WabaTemplate[];
+  }
+
+  public async cacheConversationalAutomation(
+    phoneNumberId: string,
+    settings: ConversationalAutomationSettings
+  ): Promise<void> {
+    const client = this.getClient();
+    await client.set(
+      `${CONVERSATIONAL_AUTOMATION_PREFIX}${phoneNumberId}`,
+      JSON.stringify(settings),
+      'EX',
+      CONVERSATIONAL_AUTOMATION_CACHE_TTL_SECONDS
+    );
+  }
+
+  public async getCachedConversationalAutomation(
+    phoneNumberId: string
+  ): Promise<ConversationalAutomationSettings | null> {
+    const client = this.getClient();
+    const raw = await client.get(`${CONVERSATIONAL_AUTOMATION_PREFIX}${phoneNumberId}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as ConversationalAutomationSettings;
+  }
+
+  public async invalidateConversationalAutomationCache(
+    phoneNumberId: string
+  ): Promise<void> {
+    const client = this.getClient();
+    await client.del(`${CONVERSATIONAL_AUTOMATION_PREFIX}${phoneNumberId}`);
   }
 }
 

@@ -761,6 +761,21 @@ export interface ConversationalAutomationRequest {
   }>;
 }
 
+export interface ConversationalAutomationSettings {
+  id?: string;
+  enable_welcome_message?: boolean;
+  prompts?: string[];
+  commands?: Array<{
+    command_name: string;
+    command_description: string;
+  }>;
+}
+
+export interface PhoneNumberConversationalAutomationResponse {
+  id: string;
+  conversational_automation?: ConversationalAutomationSettings;
+}
+
 export interface WhatsAppBusinessBot {
   id: string;
   prompts?: string[];

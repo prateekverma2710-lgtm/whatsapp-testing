@@ -5,6 +5,7 @@ import {
   deregisterPhoneNumber,
   getComplianceInfo,
   getCommerceSettings,
+  getConversationalAutomation,
   getEncryptionPublicKey,
   getMessageHistory,
   getOfficialBusinessAccountStatus,
@@ -48,6 +49,11 @@ router.post('/:phoneNumberId/commerce-settings', requireAdminAuth, updateCommerc
 router.get('/:phoneNumberId/compliance-info', requireAdminAuth, getComplianceInfo);
 router.post('/:phoneNumberId/compliance-info', requireAdminAuth, updateComplianceInfo);
 
+router.get(
+  '/:phoneNumberId/conversational-automation',
+  requireAdminAuth,
+  getConversationalAutomation
+);
 router.post(
   '/:phoneNumberId/conversational-automation',
   requireAdminAuth,

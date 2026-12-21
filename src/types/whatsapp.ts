@@ -248,6 +248,15 @@ export interface TemporaryMessageInfo {
   preview: string;
   timestamp: string;
   status?: string;
+  intent?: string;
+  processingStatus?: string;
+  selectedOptionId?: string;
+  selectedOptionTitle?: string;
+  interactiveDetails?: {
+    type: 'button' | 'list';
+    bodyText: string;
+    buttons?: Array<{ id: string; title: string }>;
+  };
   errors?: WebhookStatusError[];
 }
 
@@ -259,9 +268,12 @@ export interface ConversationState {
   lastMessagePreview: string;
   lastMessageAt: string;
   sessionExpiresAt: string;
+  customerServiceWindowExpiresAt?: string;
   messageCount: number;
   lastIncomingMessageId?: string;
   lastOutgoingMessageId?: string;
   lastDeliveryStatus?: string;
+  lastDetectedIntent?: string;
+  lastProcessingStatus?: string;
   recentMessages: TemporaryMessageInfo[];
 }

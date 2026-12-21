@@ -30,6 +30,17 @@ import wabaRoutes from './routes/wabaRoutes';
 import webhookRoutes from './routes/webhookRoutes';
 import { logger, sanitizeUrlForLog } from './utils/logger';
 
+function classifyIncomingRequest(url = ''): { event: string; label: string } {
+  const pathOnly = url.split('?')[0] ?? '';
+  if (pathOnly === '/webhook') {
+    return { event: 'http.webhook_request', label: 'Webhook' };
+  }
+  if (pathOnly === '/api/v1' || pathOnly.startsWith('/api/v1/')) {
+    return { event: 'http.api_request', label: 'API' };
+  }
+  return { event: 'http.request', label: 'HTTP' };
+}
+
 export function createApp(): Express {
   const app = express();
 
@@ -60,27 +71,23 @@ export function createApp(): Express {
           return 'info';
         },
         customProps: (req) => {
-          const url = req.url ?? '';
-          const isWebhook = url === '/webhook' || url.startsWith('/webhook?');
+          const rawUrl = (req as { originalUrl?: string }).originalUrl ?? req.url;
+          const { event } = classifyIncomingRequest(rawUrl);
           return {
-            event: isWebhook ? 'webhook.http_request' : 'payyantra.api.request',
+            event,
             requestId: req.id,
           };
         },
         customSuccessMessage: (req, res, responseTime) => {
-          const targetUrl = sanitizeUrlForLog(req.url ?? '');
-          const label =
-            req.url === '/webhook' || req.url?.startsWith('/webhook?')
-              ? 'Webhook'
-              : 'PayYantra API';
+          const rawUrl = (req as { originalUrl?: string }).originalUrl ?? req.url ?? '';
+          const targetUrl = sanitizeUrlForLog(rawUrl);
+          const { label } = classifyIncomingRequest(rawUrl);
           return `${label} ${req.method} ${targetUrl} -> ${res.statusCode} (${responseTime}ms)`;
         },
         customErrorMessage: (req, res, err) => {
-          const targetUrl = sanitizeUrlForLog(req.url ?? '');
-          const label =
-            req.url === '/webhook' || req.url?.startsWith('/webhook?')
-              ? 'Webhook'
-              : 'PayYantra API';
+          const rawUrl = (req as { originalUrl?: string }).originalUrl ?? req.url ?? '';
+          const targetUrl = sanitizeUrlForLog(rawUrl);
+          const { label } = classifyIncomingRequest(rawUrl);
           return `${label} ${req.method} ${targetUrl} failed -> ${res.statusCode}: ${err.message}`;
         },
         serializers: {
@@ -111,6 +118,16 @@ export function createApp(): Express {
   );
 
   app.use(express.urlencoded({ extended: true }));
+
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      data: {
+        name: 'WhatsApp Cloud Testing Platform',
+        status: 'running',
+      },
+    });
+  });
 
   app.use('/webhook', webhookRoutes);
 

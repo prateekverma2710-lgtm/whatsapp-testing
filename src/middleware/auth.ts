@@ -59,7 +59,7 @@ export function requireAdminAuth(req: Request, _res: Response, next: NextFunctio
         path: sanitizeUrlForLog(req.path),
         reason: providedKey ? 'invalid_token' : 'missing_token',
       },
-      'PayYantra API authentication failed'
+      'API authentication failed'
     );
     next(new UnauthorizedError('Invalid or missing API token'));
     return;

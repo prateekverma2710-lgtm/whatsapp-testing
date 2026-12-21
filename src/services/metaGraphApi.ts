@@ -15,6 +15,7 @@ import type {
   CommerceSettingsItem,
   ConnectedClientBusiness,
   ConversationalAutomationRequest,
+  ConversationalAutomationSettings,
   CreateFlowRequest,
   CreatePhoneNumberRequest,
   CreatePhoneNumberResponse,
@@ -42,6 +43,7 @@ import type {
   OfficialBusinessAccountStatus,
   OfficialBusinessAccountUpdateResponse,
   PaginationParams,
+  PhoneNumberConversationalAutomationResponse,
   PhoneNumberSettingsResponse,
   QrCodeDetails,
   RegisterPhoneNumberRequest,
@@ -1686,6 +1688,23 @@ export class MetaGraphApiService {
       { operation: 'updateBusinessComplianceInfo', retryIdempotentNetworkErrors: false }
     );
     return data;
+  }
+
+  public async getConversationalAutomation(
+    phoneNumberId?: string
+  ): Promise<ConversationalAutomationSettings> {
+    const id = this.getPhoneNumberId(phoneNumberId);
+    const { data } = await this.request<PhoneNumberConversationalAutomationResponse>(
+      {
+        method: 'GET',
+        url: `/${id}`,
+        params: {
+          fields: 'conversational_automation',
+        },
+      },
+      { operation: 'getConversationalAutomation' }
+    );
+    return data.conversational_automation ?? {};
   }
 
   public async configureConversationalAutomation(

@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { metaGraphApi } from '../services/metaGraphApi';
+import { redisService } from '../services/redis';
 import { ValidationError } from '../utils/errors';
 import {
   getOptionalQueryString,
@@ -483,6 +484,21 @@ export async function updateComplianceInfo(
   }
 }
 
+export async function getConversationalAutomation(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const phoneNumberId = numericIdSchema.parse(getParam(req, 'phoneNumberId'));
+    const result = await metaGraphApi.getConversationalAutomation(phoneNumberId);
+    await redisService.cacheConversationalAutomation(phoneNumberId, result).catch(() => undefined);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function configureConversationalAutomation(
   req: Request,
   res: Response,
@@ -495,6 +511,7 @@ export async function configureConversationalAutomation(
       payload,
       phoneNumberId
     );
+    await redisService.invalidateConversationalAutomationCache(phoneNumberId).catch(() => undefined);
     res.status(200).json({ success: true, data: result });
   } catch (error) {
     next(error);
