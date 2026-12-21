@@ -150,7 +150,7 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
     companyInfoReply:
       'PayYantra Innovations Pvt Ltd provides intelligent payment orchestration solutions for merchants.',
     supportReply:
-      'For merchant assistance, select Check Collection or Check Settlement, or reply with your query.',
+      'For merchant support, please contact us at support@payyantra.com.',
     otpPromptTest: (otp: string) =>
       `Please enter the OTP to continue.`,
     otpProviderUnavailable:
@@ -253,7 +253,7 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
     companyInfoReply:
       'PayYantra Innovations Pvt Ltd व्यापारियों के लिए पेमेंट ऑर्केस्ट्रेशन सेवाएं प्रदान करती है।',
     supportReply:
-      'सहायता के लिए कृपया कलेक्शन देखें या सेटलमेंट देखें चुनें, या अपना प्रश्न लिखें।',
+      'सहायता के लिए कृपया हमसे support@payyantra.com पर संपर्क करें।',
     otpPromptTest: (otp: string) =>
       `इस डेवलपमेंट टेस्ट के लिए आपका OTP ${otp} है।\nकृपया आगे बढ़ने के लिए OTP दर्ज करें।`,
     otpProviderUnavailable:
