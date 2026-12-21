@@ -85,9 +85,8 @@ export interface LanguagePack {
 }
 
 export const WELCOME_MESSAGES = {
-  line1: 'Welcome to PayYantra',
-  line2: 'Payment Orchestration Platform',
-  line3: 'Please select your preferred language to continue.',
+  welcomeLine: 'Welcome to PayYantra - Payment Orchestration Platform',
+  languagePrompt: 'Please select your preferred language to continue.',
   languageListBody: 'Preferred Language',
   languageListButton: 'Select Language',
   languageListSectionTitle: 'Languages',
@@ -153,7 +152,7 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
     supportReply:
       'For merchant assistance, select Check Collection or Check Settlement, or reply with your query.',
     otpPromptTest: (otp: string) =>
-      `For this development test, your OTP is ${otp}.\nPlease enter the OTP to continue.`,
+      `Please enter the OTP to continue.`,
     otpProviderUnavailable:
       'OTP verification service is not yet configured. Please try again later.',
     otpVerifiedSuccess: (ttlMinutes: number) =>

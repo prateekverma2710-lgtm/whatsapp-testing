@@ -205,7 +205,22 @@ async function handleIncomingMessage(
       validInteractiveMessageIds: currentState?.interactiveMessageIds,
     });
 
-    // If customer greets ("Hi" / "Hello" / "Start" / etc.) during an existing session,
+    if (!sessionCheck.active && detection.intent !== 'GREETING') {
+      logger.info(
+        {
+          event: 'whatsapp.session.ignored_no_greeting',
+          requestId,
+          from: maskedFrom,
+          messageId: parsed.id,
+          messageType: parsed.type,
+          intent: detection.intent,
+        },
+        'Ignoring message without active session: waiting for hi/hey/hello/namaste'
+      );
+      return;
+    }
+
+    // If customer greets ("Hi" / "Hey" / "Hello" / "Namaste") during an existing session,
     // cleanly reset the previous session so a fresh session begins.
     if (detection.intent === 'GREETING' && currentState) {
       await redisService.killSession(parsed.from, currentState);

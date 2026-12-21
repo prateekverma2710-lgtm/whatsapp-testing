@@ -32,15 +32,9 @@ export type ConversationIntent =
 
 export const DEFAULT_GREETING_TRIGGERS: readonly string[] = [
   'hi',
-  'hello',
   'hey',
-  'hii',
-  'helo',
+  'hello',
   'namaste',
-  'start',
-  'menu',
-  '/start',
-  '/menu',
 ];
 
 const BACK_TRIGGERS = new Set(['back', 'go back', 'previous', 'वापस', 'पीछे']);

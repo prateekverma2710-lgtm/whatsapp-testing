@@ -47,9 +47,8 @@ export function buildWelcomeLanguageSequence(
   }
 
   actions.push(
-    textAction(WELCOME_MESSAGES.line1),
-    textAction(WELCOME_MESSAGES.line2),
-    textAction(WELCOME_MESSAGES.line3),
+    textAction(WELCOME_MESSAGES.welcomeLine),
+    textAction(WELCOME_MESSAGES.languagePrompt),
     {
       kind: 'interactive_list',
       bodyText: WELCOME_MESSAGES.languageListBody,
