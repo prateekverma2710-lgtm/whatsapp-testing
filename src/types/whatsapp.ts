@@ -279,5 +279,6 @@ export interface ConversationState {
   lastDeliveryStatus?: string;
   lastDetectedIntent?: string;
   lastProcessingStatus?: string;
+  interactiveMessageIds?: string[];
   recentMessages: TemporaryMessageInfo[];
 }

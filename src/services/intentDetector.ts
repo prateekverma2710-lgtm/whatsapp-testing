@@ -4,6 +4,7 @@ import type { ParsedIncomingMessage } from './webhookParser';
 export type ConversationIntent =
   | 'GREETING'
   | 'ICEBREAKER_SELECTION'
+  | 'STALE_INTERACTIVE_SELECTION'
   | 'FALLBACK';
 
 export const DEFAULT_GREETING_TRIGGERS: readonly string[] = [
@@ -20,10 +21,15 @@ export const DEFAULT_GREETING_TRIGGERS: readonly string[] = [
 
 export interface IntentDetectionResult {
   intent: ConversationIntent;
-  source: 'button_id' | 'button_title' | 'text' | 'fallback';
+  source: 'button_id' | 'button_title' | 'text' | 'stale_session' | 'fallback';
   normalizedInput?: string;
   matchedPrompt?: string;
   matchedPromptId?: string;
+}
+
+export interface SessionIntentContext {
+  hasActiveSession: boolean;
+  validInteractiveMessageIds?: readonly string[];
 }
 
 /**
@@ -48,13 +54,35 @@ export function buildMetaPromptId(prompt: string): string {
 
 /**
  * Detects user intent exclusively against Meta Suite icebreaker prompts and
- * configured greetings. Interactive IDs take precedence over display titles.
+ * configured greetings. Interactive replies from expired/previous sessions are
+ * flagged as STALE_INTERACTIVE_SELECTION so old chat buttons cannot return results.
  */
 export function detectIntent(
   parsed: ParsedIncomingMessage,
   metaPrompts: readonly string[] = [],
-  greetingTriggers: readonly string[] = DEFAULT_GREETING_TRIGGERS
+  greetingTriggers: readonly string[] = DEFAULT_GREETING_TRIGGERS,
+  sessionContext?: SessionIntentContext
 ): IntentDetectionResult {
+  const isInteractiveSelection =
+    parsed.type === 'interactive:button_reply' ||
+    parsed.type === 'interactive:list_reply' ||
+    parsed.type === 'button';
+
+  if (isInteractiveSelection && sessionContext) {
+    const validIds = sessionContext.validInteractiveMessageIds ?? [];
+    const isStaleBySession = !sessionContext.hasActiveSession;
+    const isStaleByContextId =
+      parsed.contextMessageId !== undefined && !validIds.includes(parsed.contextMessageId);
+
+    if (isStaleBySession || isStaleByContextId) {
+      return {
+        intent: 'STALE_INTERACTIVE_SELECTION',
+        source: 'stale_session',
+        normalizedInput: parsed.interactiveReplyId ?? parsed.interactiveReplyTitle,
+      };
+    }
+  }
+
   const promptById = new Map<string, string>();
   const promptByNormalizedText = new Map<string, string>();
 

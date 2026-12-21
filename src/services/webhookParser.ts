@@ -8,6 +8,7 @@ export interface ParsedIncomingMessage {
   type: string;
   preview: string;
   textBody?: string;
+  contextMessageId?: string;
   interactiveReplyId?: string;
   interactiveReplyTitle?: string;
 }
@@ -30,6 +31,7 @@ export function parseIncomingMessage(
       type: 'text',
       preview: msg.text.body,
       textBody: msg.text.body,
+      ...(msg.context?.id ? { contextMessageId: msg.context.id } : {}),
     };
   }
 
@@ -42,6 +44,7 @@ export function parseIncomingMessage(
         timestamp: msg.timestamp,
         type: 'interactive:button_reply',
         preview: `[Button: ${title} (${id})]`,
+        ...(msg.context?.id ? { contextMessageId: msg.context.id } : {}),
         interactiveReplyId: id,
         interactiveReplyTitle: title,
       };
@@ -55,6 +58,7 @@ export function parseIncomingMessage(
         timestamp: msg.timestamp,
         type: 'interactive:list_reply',
         preview: `[List: ${title} (${id})]`,
+        ...(msg.context?.id ? { contextMessageId: msg.context.id } : {}),
         interactiveReplyId: id,
         interactiveReplyTitle: title,
       };
@@ -68,6 +72,7 @@ export function parseIncomingMessage(
       timestamp: msg.timestamp,
       type: 'button',
       preview: `[QuickReply: ${msg.button.text} (${msg.button.payload})]`,
+      ...(msg.context?.id ? { contextMessageId: msg.context.id } : {}),
       interactiveReplyId: msg.button.payload,
       interactiveReplyTitle: msg.button.text,
     };
@@ -79,5 +84,6 @@ export function parseIncomingMessage(
     timestamp: msg.timestamp,
     type: msg.type || 'unknown',
     preview: `[${msg.type || 'unknown'} message]`,
+    ...(msg.context?.id ? { contextMessageId: msg.context.id } : {}),
   };
 }

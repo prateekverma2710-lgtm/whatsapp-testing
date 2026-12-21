@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import type { ConversationState } from '../types/whatsapp';
 import { formatErrorForLog, logger, maskPhoneNumber } from '../utils/logger';
 import { metaGraphApi } from './metaGraphApi';
 import { isRecipientPermitted } from './recipientPolicy';
@@ -13,10 +14,17 @@ const CUSTOMER_SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
 let sweepTimer: NodeJS.Timeout | null = null;
 let isSweeping = false;
 
+interface SweepKillOutcome {
+  killed: boolean;
+  conversation?: ConversationState;
+  lastInboundMs?: number;
+}
+
 /**
  * Finds inactive WhatsApp sessions that exceeded SESSION_IDLE_TIMEOUT_SECONDS,
- * purges their conversation data from Redis for data security, and sends a
- * closing thank-you message without recreating the session.
+ * acquires a per-phone lock to prevent racing with concurrent inbound messages,
+ * purges their conversation data from Redis, and sends a closing thank-you message
+ * without recreating the session.
  */
 export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
   if (isSweeping) return;
@@ -29,36 +37,56 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
     const idleTimeoutMs = env.SESSION_IDLE_TIMEOUT_SECONDS * 1000;
 
     for (const phone of expiredPhones) {
-      const claimed = await redisService.claimExpiredSession(phone);
-      if (!claimed) continue;
+      const lockResult = await redisService.tryWithPhoneLock<SweepKillOutcome>(
+        phone,
+        async () => {
+          const conversation = await redisService.getConversation(phone);
+          if (!conversation) {
+            await redisService.claimExpiredSession(phone);
+            return { killed: false };
+          }
 
-      const conversation = await redisService.getConversation(phone);
-      if (!conversation) continue;
+          const checkNowMs = Date.now();
+          const effectiveNowMs = Math.max(nowMs, checkNowMs);
+          const lastInboundStr = conversation.lastInboundAt ?? conversation.lastMessageAt;
+          const lastInboundMs = Date.parse(lastInboundStr);
 
-      const lastInboundStr = conversation.lastInboundAt ?? conversation.lastMessageAt;
-      const lastInboundMs = Date.parse(lastInboundStr);
+          if (!redisService.isSessionExpired(conversation, effectiveNowMs)) {
+            if (Number.isFinite(lastInboundMs)) {
+              await redisService.requeueActiveSession(phone, lastInboundMs + idleTimeoutMs);
+            }
+            return { killed: false };
+          }
 
-      if (Number.isFinite(lastInboundMs) && nowMs - lastInboundMs < idleTimeoutMs) {
-        // Concurrent inbound message refreshed this session; restore its timeout score.
-        await redisService.requeueActiveSession(phone, lastInboundMs + idleTimeoutMs);
+          const claimed = await redisService.claimExpiredSession(phone);
+          if (!claimed) {
+            return { killed: false };
+          }
+
+          await redisService.killSession(phone, conversation);
+          return { killed: true, conversation, lastInboundMs };
+        }
+      );
+
+      if (!lockResult.acquired || !lockResult.result?.killed || !lockResult.result.conversation) {
         continue;
       }
 
+      const { conversation, lastInboundMs = NaN } = lockResult.result;
       const maskedPhone = maskPhoneNumber(phone);
       const sessionId = conversation.sessionId;
       const phoneNumberId = conversation.phoneNumberId || env.META_PHONE_NUMBER_ID;
 
-      // Purge all session & message history from Redis immediately for data security.
-      await redisService.killSession(phone, conversation);
-
       const within24HourWindow =
-        Number.isFinite(lastInboundMs) && nowMs - lastInboundMs <= CUSTOMER_SERVICE_WINDOW_MS;
+        Number.isFinite(lastInboundMs) &&
+        Math.max(nowMs, Date.now()) - lastInboundMs <= CUSTOMER_SERVICE_WINDOW_MS;
+      const recipientPermitted = isRecipientPermitted(phone);
 
       if (
         env.AUTO_REPLY_ENABLED &&
         phoneNumberId &&
         within24HourWindow &&
-        isRecipientPermitted(phone)
+        recipientPermitted
       ) {
         try {
           const response = await metaGraphApi.sendTextMessage(phone, SESSION_CLOSED_MESSAGE, {
@@ -88,7 +116,6 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
           );
         }
       } else {
-        const recipientPermitted = isRecipientPermitted(phone);
         logger.info(
           {
             event: 'whatsapp.session.closed',

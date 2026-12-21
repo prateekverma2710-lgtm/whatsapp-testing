@@ -6,6 +6,8 @@ import type { ParsedIncomingMessage } from './webhookParser';
 export const PAYYANTRA_WELCOME_MESSAGE =
   'Welcome to PayYantra: Future of Intelligent Orchestration!';
 export const PAYYANTRA_OPTIONS_BODY = 'Please choose an option below:';
+export const STALE_SESSION_EXPIRED_MESSAGE =
+  'Your previous session has ended, so that earlier option is no longer active.\nWelcome to PayYantra: Future of Intelligent Orchestration!';
 
 const MAX_REPLY_BUTTONS = 3;
 const MAX_REPLY_BUTTON_TITLE_LENGTH = 20;
@@ -126,6 +128,24 @@ export async function generateConversationResponses(
         body: PAYYANTRA_WELCOME_MESSAGE,
         recordType: 'text',
         preview: PAYYANTRA_WELCOME_MESSAGE,
+      },
+    ];
+
+    const interactiveAction = buildInteractiveActionFromMetaPrompts(metaPrompts);
+    if (interactiveAction) {
+      actions.push(interactiveAction);
+    }
+
+    return actions;
+  }
+
+  if (intent === 'STALE_INTERACTIVE_SELECTION') {
+    const actions: OutgoingConversationAction[] = [
+      {
+        kind: 'text',
+        body: STALE_SESSION_EXPIRED_MESSAGE,
+        recordType: 'text',
+        preview: STALE_SESSION_EXPIRED_MESSAGE,
       },
     ];
 

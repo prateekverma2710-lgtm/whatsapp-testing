@@ -17,8 +17,13 @@ const STATUS_PREFIX = `${KEY_PREFIX}status:`;
 const TEMPLATE_CACHE_KEY = `${KEY_PREFIX}templates:cache`;
 const CONVERSATIONAL_AUTOMATION_PREFIX = `${KEY_PREFIX}conv_auto:`;
 const ACTIVE_SESSIONS_KEY = `${KEY_PREFIX}sessions:active`;
+const PHONE_LOCK_PREFIX = `${KEY_PREFIX}lock:phone:`;
 
 const MAX_RECENT_MESSAGES = 20;
+const MAX_INTERACTIVE_MESSAGE_IDS = 50;
+const DEFAULT_PHONE_LOCK_TTL_MS = 15_000;
+const DEFAULT_PHONE_LOCK_WAIT_MS = 5_000;
+const PHONE_LOCK_RETRY_DELAY_MS = 75;
 const TEMPLATE_CACHE_TTL_SECONDS = 300;
 const CONVERSATIONAL_AUTOMATION_CACHE_TTL_SECONDS = 300;
 
@@ -159,6 +164,141 @@ export class RedisService {
     );
   }
 
+  public isSessionExpired(state: ConversationState, nowMs = Date.now()): boolean {
+    if (!state.sessionId) return true;
+    const idleTimeoutMs = env.SESSION_IDLE_TIMEOUT_SECONDS * 1000;
+    const lastActivityStr = state.lastInboundAt ?? state.lastMessageAt;
+    const lastActivityMs = Date.parse(lastActivityStr);
+    return Number.isFinite(lastActivityMs) && nowMs - lastActivityMs >= idleTimeoutMs;
+  }
+
+  public async acquirePhoneLock(
+    phone: string,
+    ttlMs = DEFAULT_PHONE_LOCK_TTL_MS
+  ): Promise<string | null> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return null;
+    const client = this.getClient();
+    const token = crypto.randomUUID();
+    const result = await client.set(
+      `${PHONE_LOCK_PREFIX}${normalized}`,
+      token,
+      'PX',
+      ttlMs,
+      'NX'
+    );
+    return result === 'OK' ? token : null;
+  }
+
+  public async releasePhoneLock(phone: string, token: string): Promise<void> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized || !token) return;
+    const client = this.getClient();
+    const lockKey = `${PHONE_LOCK_PREFIX}${normalized}`;
+
+    if (typeof client.eval === 'function') {
+      await client
+        .eval(
+          "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+          1,
+          lockKey,
+          token
+        )
+        .catch(() => undefined);
+      return;
+    }
+
+    const current = await client.get(lockKey).catch(() => null);
+    if (current === token) {
+      await client.del(lockKey).catch(() => undefined);
+    }
+  }
+
+  public async tryWithPhoneLock<T>(
+    phone: string,
+    fn: () => Promise<T>,
+    ttlMs = DEFAULT_PHONE_LOCK_TTL_MS
+  ): Promise<{ acquired: boolean; result?: T }> {
+    const token = await this.acquirePhoneLock(phone, ttlMs);
+    if (!token) {
+      return { acquired: false };
+    }
+    try {
+      const result = await fn();
+      return { acquired: true, result };
+    } finally {
+      await this.releasePhoneLock(phone, token);
+    }
+  }
+
+  public async withPhoneLock<T>(
+    phone: string,
+    fn: () => Promise<T>,
+    options?: { ttlMs?: number; waitTimeoutMs?: number }
+  ): Promise<T> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) {
+      return fn();
+    }
+
+    const ttlMs = options?.ttlMs ?? DEFAULT_PHONE_LOCK_TTL_MS;
+    const waitTimeoutMs = options?.waitTimeoutMs ?? DEFAULT_PHONE_LOCK_WAIT_MS;
+    const deadline = Date.now() + waitTimeoutMs;
+
+    let token: string | null = null;
+    while (!token) {
+      token = await this.acquirePhoneLock(normalized, ttlMs);
+      if (token || Date.now() >= deadline) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, PHONE_LOCK_RETRY_DELAY_MS));
+    }
+
+    if (!token) {
+      logger.warn(
+        {
+          event: 'redis.phone_lock_timeout',
+          phone: maskPhoneNumber(normalized),
+          waitTimeoutMs,
+        },
+        'Timed out waiting for per-phone session lock; proceeding'
+      );
+      return fn();
+    }
+
+    try {
+      return await fn();
+    } finally {
+      await this.releasePhoneLock(normalized, token);
+    }
+  }
+
+  public async getActiveSessionState(
+    phone: string,
+    nowMs = Date.now()
+  ): Promise<{ active: boolean; state: ConversationState | null }> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return { active: false, state: null };
+
+    const existing = await this.getConversation(normalized);
+    if (!existing) return { active: false, state: null };
+
+    if (this.isSessionExpired(existing, nowMs)) {
+      logger.info(
+        {
+          event: 'whatsapp.session.expired_rotated',
+          previousSessionId: existing.sessionId,
+          phone: maskPhoneNumber(normalized),
+        },
+        'Previous inactive session expired; purging stale data'
+      );
+      await this.killSession(normalized, existing);
+      return { active: false, state: null };
+    }
+
+    return { active: true, state: existing };
+  }
+
   public async recordMessage(
     phone: string,
     message: TemporaryMessageInfo,
@@ -173,21 +313,17 @@ export class RedisService {
     const idleTimeoutMs = env.SESSION_IDLE_TIMEOUT_SECONDS * 1000;
 
     let existing = await this.getConversation(normalized);
-    if (message.direction === 'inbound' && existing) {
-      const lastActivityStr = existing.lastInboundAt ?? existing.lastMessageAt;
-      const lastActivityMs = Date.parse(lastActivityStr);
-      if (Number.isFinite(lastActivityMs) && nowMs - lastActivityMs >= idleTimeoutMs) {
-        logger.info(
-          {
-            event: 'whatsapp.session.expired_rotated',
-            previousSessionId: existing.sessionId,
-            phone: maskPhoneNumber(normalized),
-          },
-          'Previous inactive session expired; purging data and starting new session'
-        );
-        await this.killSession(normalized, existing);
-        existing = null;
-      }
+    if (message.direction === 'inbound' && existing && this.isSessionExpired(existing, nowMs)) {
+      logger.info(
+        {
+          event: 'whatsapp.session.expired_rotated',
+          previousSessionId: existing.sessionId,
+          phone: maskPhoneNumber(normalized),
+        },
+        'Previous inactive session expired; purging data and starting new session'
+      );
+      await this.killSession(normalized, existing);
+      existing = null;
     }
 
     const isNewSession = !existing;
@@ -217,6 +353,13 @@ export class RedisService {
               : Math.floor(nowMs / 1000) + 86400) * 1000
           ).toISOString()
         : existing?.customerServiceWindowExpiresAt;
+
+    const interactiveMessageIds = [
+      ...(existing?.interactiveMessageIds ?? []),
+      ...(message.direction === 'outbound' && message.type.startsWith('interactive:')
+        ? [message.id]
+        : []),
+    ].slice(-MAX_INTERACTIVE_MESSAGE_IDS);
 
     const updated: ConversationState = {
       sessionId,
@@ -256,6 +399,7 @@ export class RedisService {
         message.direction === 'inbound' && message.processingStatus
           ? message.processingStatus
           : existing?.lastProcessingStatus,
+      ...(interactiveMessageIds.length > 0 ? { interactiveMessageIds } : {}),
       recentMessages,
     };
 
@@ -460,16 +604,23 @@ export class RedisService {
     const client = this.getClient();
     const snapshot = existing !== undefined ? existing : await this.getConversation(normalized);
 
-    const keysToDelete = [`${CONV_PREFIX}${normalized}`];
+    const keysToDelete = new Set<string>([`${CONV_PREFIX}${normalized}`]);
     if (snapshot?.recentMessages) {
       for (const msg of snapshot.recentMessages) {
         if (msg.id) {
-          keysToDelete.push(`${STATUS_PREFIX}${msg.id}`);
+          keysToDelete.add(`${STATUS_PREFIX}${msg.id}`);
+        }
+      }
+    }
+    if (snapshot?.interactiveMessageIds) {
+      for (const id of snapshot.interactiveMessageIds) {
+        if (id) {
+          keysToDelete.add(`${STATUS_PREFIX}${id}`);
         }
       }
     }
 
-    await client.del(...keysToDelete);
+    await client.del(...Array.from(keysToDelete));
     await client.zrem(ACTIVE_SESSIONS_KEY, normalized);
   }
 }

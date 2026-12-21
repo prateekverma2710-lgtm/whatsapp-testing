@@ -173,86 +173,93 @@ async function handleIncomingMessage(
   }
 
   const parsed = parseIncomingMessage(rawMsg);
-  const metaPrompts = await getMetaIcebreakerPrompts(phoneNumberId, requestId);
-  const detection = detectIntent(parsed, metaPrompts);
   const maskedFrom = maskPhoneNumber(parsed.from);
 
-  const selectedOptionId = parsed.interactiveReplyId ?? detection.matchedPromptId;
-  const selectedOptionTitle = parsed.interactiveReplyTitle ?? detection.matchedPrompt;
-
-  logger.info(
-    {
-      event: 'whatsapp.message.received',
-      requestId,
-      messageId: parsed.id,
-      from: maskedFrom,
-      phoneNumberId,
-      type: parsed.type,
-      intent: detection.intent,
-      intentSource: detection.source,
-      selectedOptionId,
-      hasContent: parsed.preview.length > 0,
-    },
-    'Incoming WhatsApp message received'
-  );
-
-  await redisService.recordMessage(
-    parsed.from,
-    {
-      id: parsed.id,
-      direction: 'inbound',
-      type: parsed.type,
-      preview: parsed.preview,
-      timestamp: parsed.timestamp,
-      status: 'received',
-      intent: detection.intent,
-      processingStatus: 'received',
-      ...(selectedOptionId ? { selectedOptionId } : {}),
-      ...(selectedOptionTitle ? { selectedOptionTitle } : {}),
-    },
-    contactName,
-    phoneNumberId
-  );
-
-  if (env.MARK_INCOMING_AS_READ && phoneNumberId) {
-    try {
-      await metaGraphApi.markMessageAsRead(parsed.id, phoneNumberId);
-    } catch (err) {
-      logger.warn(
-        {
-          event: 'whatsapp.message.read_receipt_failed',
-          requestId,
-          messageId: parsed.id,
-          error: formatErrorForLog(err),
-        },
-        'Failed to mark incoming message as read'
-      );
-    }
-  }
-
-  const finalStatus = await handleConversationTurn({
-    parsed,
-    intent: detection.intent,
-    metaPrompts,
-    matchedPrompt: detection.matchedPrompt,
-    matchedPromptId: detection.matchedPromptId,
-    phoneNumberId,
-    contactName,
-    requestId,
-  });
-
-  await redisService
-    .updateMessageProcessingStatus(parsed.from, parsed.id, finalStatus, detection.intent)
-    .catch((err) => {
-      logger.warn(
-        {
-          event: 'whatsapp.message.status_persist_failed',
-          requestId,
-          messageId: parsed.id,
-          processingStatus: finalStatus,
-          error: formatErrorForLog(err),
-        },
-        'Failed to update incoming message processing status in Redis'
-      );
+  await redisService.withPhoneLock(parsed.from, async () => {
+    const sessionCheck = await redisService.getActiveSessionState(parsed.from);
+    const metaPrompts = await getMetaIcebreakerPrompts(phoneNumberId, requestId);
+    const detection = detectIntent(parsed, metaPrompts, undefined, {
+      hasActiveSession: sessionCheck.active,
+      validInteractiveMessageIds: sessionCheck.state?.interactiveMessageIds,
     });
+
+    const selectedOptionId = parsed.interactiveReplyId ?? detection.matchedPromptId;
+    const selectedOptionTitle = parsed.interactiveReplyTitle ?? detection.matchedPrompt;
+
+    logger.info(
+      {
+        event: 'whatsapp.message.received',
+        requestId,
+        messageId: parsed.id,
+        from: maskedFrom,
+        phoneNumberId,
+        type: parsed.type,
+        intent: detection.intent,
+        intentSource: detection.source,
+        selectedOptionId,
+        hasContent: parsed.preview.length > 0,
+      },
+      'Incoming WhatsApp message received'
+    );
+
+    await redisService.recordMessage(
+      parsed.from,
+      {
+        id: parsed.id,
+        direction: 'inbound',
+        type: parsed.type,
+        preview: parsed.preview,
+        timestamp: parsed.timestamp,
+        status: 'received',
+        intent: detection.intent,
+        processingStatus: 'received',
+        ...(selectedOptionId ? { selectedOptionId } : {}),
+        ...(selectedOptionTitle ? { selectedOptionTitle } : {}),
+      },
+      contactName,
+      phoneNumberId
+    );
+
+    if (env.MARK_INCOMING_AS_READ && phoneNumberId) {
+      try {
+        await metaGraphApi.markMessageAsRead(parsed.id, phoneNumberId);
+      } catch (err) {
+        logger.warn(
+          {
+            event: 'whatsapp.message.read_receipt_failed',
+            requestId,
+            messageId: parsed.id,
+            error: formatErrorForLog(err),
+          },
+          'Failed to mark incoming message as read'
+        );
+      }
+    }
+
+    const finalStatus = await handleConversationTurn({
+      parsed,
+      intent: detection.intent,
+      metaPrompts,
+      matchedPrompt: detection.matchedPrompt,
+      matchedPromptId: detection.matchedPromptId,
+      phoneNumberId,
+      contactName,
+      requestId,
+    });
+
+    await redisService
+      .updateMessageProcessingStatus(parsed.from, parsed.id, finalStatus, detection.intent)
+      .catch((err) => {
+        logger.warn(
+          {
+            event: 'whatsapp.message.status_persist_failed',
+            requestId,
+            messageId: parsed.id,
+            processingStatus: finalStatus,
+            error: formatErrorForLog(err),
+          },
+          'Failed to update incoming message processing status in Redis'
+        );
+      });
+  });
 }
