@@ -53,7 +53,7 @@ export async function getMetaIcebreakerPrompts(
       .filter((p) => p.length > 0);
 
     if (prompts.length === 0) {
-      logger.info(
+      logger.debug(
         {
           event: 'meta.icebreakers.empty',
           requestId,
@@ -62,7 +62,7 @@ export async function getMetaIcebreakerPrompts(
         'No icebreaker prompts are configured in Meta Suite for this phone number'
       );
     } else {
-      logger.info(
+      logger.debug(
         {
           event: 'meta.icebreakers.fetched',
           requestId,

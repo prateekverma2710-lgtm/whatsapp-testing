@@ -75,20 +75,17 @@ export async function processWebhookPayload(
     }
   }
 
-  const logData = {
-    event: 'webhook.processing.completed',
-    requestId,
-    entryCount: payload.entry.length,
-    messageCount,
-    statusCount,
-    durationMs: Date.now() - startedAt,
-  };
-
-  if (messageCount > 0 || statusCount > 0) {
-    logger.info(logData, 'Webhook payload processing completed');
-  } else {
-    logger.debug(logData, 'Webhook payload processing completed');
-  }
+  logger.debug(
+    {
+      event: 'webhook.processing.completed',
+      requestId,
+      entryCount: payload.entry.length,
+      messageCount,
+      statusCount,
+      durationMs: Date.now() - startedAt,
+    },
+    'Webhook payload processing completed'
+  );
 }
 
 async function handleStatusUpdate(
@@ -140,7 +137,7 @@ async function handleStatusUpdate(
       'WhatsApp message delivered'
     );
   } else {
-    logger.info(
+    logger.debug(
       {
         event: 'whatsapp.delivery.status_updated',
         requestId,

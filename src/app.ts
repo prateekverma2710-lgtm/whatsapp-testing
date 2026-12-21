@@ -63,7 +63,11 @@ export function createApp(): Express {
           return requestId;
         },
         autoLogging: {
-          ignore: (req) => req.url === '/api/v1/health',
+          ignore: (req) => {
+            const rawUrl = (req as { originalUrl?: string }).originalUrl ?? req.url ?? '';
+            const pathOnly = rawUrl.split('?')[0] ?? '';
+            return pathOnly === '/favicon.ico';
+          },
         },
         customLogLevel: (_req, res, err) => {
           if (err || res.statusCode >= 500) return 'error';
@@ -91,17 +95,16 @@ export function createApp(): Express {
           return `${label} ${req.method} ${targetUrl} failed -> ${res.statusCode}: ${err.message}`;
         },
         serializers: {
-          req(req: { url?: string; query?: Record<string, unknown> }) {
-            if (typeof req.url === 'string') {
-              req.url = sanitizeUrlForLog(req.url);
-            }
-            if (req.query && typeof req.query === 'object' && 'hub.verify_token' in req.query) {
-              req.query = {
-                ...req.query,
-                'hub.verify_token': '[REDACTED]',
-              };
-            }
-            return req;
+          req(req: { method?: string; url?: string }) {
+            return {
+              method: req.method,
+              url: typeof req.url === 'string' ? sanitizeUrlForLog(req.url) : req.url,
+            };
+          },
+          res(res: { statusCode?: number }) {
+            return {
+              statusCode: res.statusCode,
+            };
           },
         },
       })
@@ -127,6 +130,10 @@ export function createApp(): Express {
         status: 'running',
       },
     });
+  });
+
+  app.get('/favicon.ico', (_req, res) => {
+    res.sendStatus(204);
   });
 
   app.use('/webhook', webhookRoutes);

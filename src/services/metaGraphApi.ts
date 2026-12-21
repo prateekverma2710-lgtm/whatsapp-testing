@@ -303,11 +303,10 @@ export class MetaGraphApiService {
             endpoint: sanitizeUrlForLog(config.url ?? ''),
             status: response.status,
             durationMs: Date.now() - startedAt,
-            attempt,
-            fbtraceId:
-              typeof responseHeaders['x-fb-trace-id'] === 'string'
-                ? responseHeaders['x-fb-trace-id']
-                : undefined,
+            ...(attempt > 0 ? { attempt } : {}),
+            ...(typeof responseHeaders['x-fb-trace-id'] === 'string'
+              ? { fbtraceId: responseHeaders['x-fb-trace-id'] }
+              : {}),
           },
           'Meta Graph API request succeeded'
         );
