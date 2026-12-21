@@ -92,7 +92,7 @@ async function handleStatusUpdate(
   status: WebhookMessageStatus,
   requestId?: string
 ): Promise<void> {
-  const lockKey = `status:${status.id}:${status.status}:${status.timestamp}`;
+  const lockKey = `status:${status.id}:${status.status}`;
   const isNew = await redisService.acquireEventLock(lockKey);
   if (!isNew) {
     logger.debug(

@@ -88,6 +88,7 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
           );
         }
       } else {
+        const recipientPermitted = isRecipientPermitted(phone);
         logger.info(
           {
             event: 'whatsapp.session.closed',
@@ -95,8 +96,12 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
             phone: maskedPhone,
             reason: 'inactivity_timeout',
             notificationSent: false,
+            autoReplyEnabled: env.AUTO_REPLY_ENABLED,
+            hasPhoneNumberId: Boolean(phoneNumberId),
+            within24HourWindow,
+            recipientPermitted,
           },
-          'Inactive WhatsApp session purged'
+          'Inactive WhatsApp session purged without sending closing notification'
         );
       }
     }
