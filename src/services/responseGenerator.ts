@@ -4,7 +4,7 @@ import { payyantraService, type PayYantraService } from './payyantraService';
 import type { ParsedIncomingMessage } from './webhookParser';
 
 export const PAYYANTRA_WELCOME_MESSAGE =
-  'Welcome to PayYantra! Please select an option to continue.';
+  'Welcome to PayYantra: Future of Intelligent Orchestration!\nPlease select an option to continue.';
 export const PAYYANTRA_OPTIONS_BODY = 'Please choose an option below:';
 
 const MAX_REPLY_BUTTONS = 3;
@@ -15,26 +15,26 @@ const MAX_LIST_DESCRIPTION_LENGTH = 72;
 
 export type OutgoingConversationAction =
   | {
-      kind: 'text';
-      body: string;
-      recordType: 'text';
-      preview: string;
-    }
+    kind: 'text';
+    body: string;
+    recordType: 'text';
+    preview: string;
+  }
   | {
-      kind: 'interactive_buttons';
-      bodyText: string;
-      buttons: Array<{ id: string; title: string }>;
-      recordType: 'interactive:button';
-      preview: string;
-    }
+    kind: 'interactive_buttons';
+    bodyText: string;
+    buttons: Array<{ id: string; title: string }>;
+    recordType: 'interactive:button';
+    preview: string;
+  }
   | {
-      kind: 'interactive_list';
-      bodyText: string;
-      buttonLabel: string;
-      sections: InteractiveListSection[];
-      recordType: 'interactive:list';
-      preview: string;
-    };
+    kind: 'interactive_list';
+    bodyText: string;
+    buttonLabel: string;
+    sections: InteractiveListSection[];
+    recordType: 'interactive:list';
+    preview: string;
+  };
 
 export interface ResponseGenerationInput {
   parsed: ParsedIncomingMessage;
