@@ -109,17 +109,14 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       {
         id: MAIN_MENU_OPTION_IDS.COLLECTION,
         title: 'Check Collection',
-        description: 'View collection summary by date range',
       },
       {
         id: MAIN_MENU_OPTION_IDS.SETTLEMENT,
         title: 'Check Settlement',
-        description: 'View settlement status and details',
       },
       {
         id: MAIN_MENU_OPTION_IDS.ALL_OPTIONS,
         title: 'See All Options',
-        description: 'Explore additional PayYantra options',
       },
     ],
     additionalOptionsBody: 'Explore all PayYantra options below:',
@@ -212,17 +209,14 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       {
         id: MAIN_MENU_OPTION_IDS.COLLECTION,
         title: 'कलेक्शन देखें',
-        description: 'तारीख के अनुसार कलेक्शन विवरण देखें',
       },
       {
         id: MAIN_MENU_OPTION_IDS.SETTLEMENT,
         title: 'सेटलमेंट देखें',
-        description: 'सेटलमेंट स्थिति और विवरण देखें',
       },
       {
         id: MAIN_MENU_OPTION_IDS.ALL_OPTIONS,
         title: 'सभी विकल्प देखें',
-        description: 'अन्य PayYantra विकल्प देखें',
       },
     ],
     additionalOptionsBody: 'नीचे दिए गए PayYantra विकल्पों में से चुनें:',
@@ -254,8 +248,8 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       'PayYantra Innovations Pvt Ltd व्यापारियों के लिए पेमेंट ऑर्केस्ट्रेशन सेवाएं प्रदान करती है।',
     supportReply:
       'सहायता के लिए कृपया हमसे support@payyantra.com पर संपर्क करें।',
-    otpPromptTest: (otp: string) =>
-      `इस डेवलपमेंट टेस्ट के लिए आपका OTP ${otp} है।\nकृपया आगे बढ़ने के लिए OTP दर्ज करें।`,
+    otpPromptTest: (_otp: string) =>
+      `कृपया आगे बढ़ने के लिए OTP दर्ज करें।`,
     otpProviderUnavailable:
       'OTP सत्यापन सेवा अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें।',
     otpVerifiedSuccess: (ttlMinutes: number) =>
