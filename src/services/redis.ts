@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import Redis from 'ioredis';
 import { env, normalizePhoneNumber } from '../config/env';
 import type { ConversationalAutomationSettings } from '../types/metaApi';
@@ -7,7 +8,7 @@ import type {
   WabaTemplate,
   WebhookMessageStatus,
 } from '../types/whatsapp';
-import { formatErrorForLog, logger } from '../utils/logger';
+import { formatErrorForLog, logger, maskPhoneNumber } from '../utils/logger';
 
 const KEY_PREFIX = 'wa:';
 const DEDUP_PREFIX = `${KEY_PREFIX}dedup:`;
@@ -15,6 +16,7 @@ const CONV_PREFIX = `${KEY_PREFIX}conv:`;
 const STATUS_PREFIX = `${KEY_PREFIX}status:`;
 const TEMPLATE_CACHE_KEY = `${KEY_PREFIX}templates:cache`;
 const CONVERSATIONAL_AUTOMATION_PREFIX = `${KEY_PREFIX}conv_auto:`;
+const ACTIVE_SESSIONS_KEY = `${KEY_PREFIX}sessions:active`;
 
 const MAX_RECENT_MESSAGES = 20;
 const TEMPLATE_CACHE_TTL_SECONDS = 300;
@@ -160,17 +162,46 @@ export class RedisService {
   public async recordMessage(
     phone: string,
     message: TemporaryMessageInfo,
-    contactName?: string
+    contactName?: string,
+    phoneNumberId?: string
   ): Promise<ConversationState> {
     const normalized = normalizePhoneNumber(phone);
     const client = this.getClient();
     const key = `${CONV_PREFIX}${normalized}`;
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const idleTimeoutMs = env.SESSION_IDLE_TIMEOUT_SECONDS * 1000;
 
-    const existing = await this.getConversation(normalized);
-    const nowIso = new Date().toISOString();
-    const expiresAtIso = new Date(
-      Date.now() + env.CONVERSATION_TTL_SECONDS * 1000
-    ).toISOString();
+    let existing = await this.getConversation(normalized);
+    if (message.direction === 'inbound' && existing) {
+      const lastActivityStr = existing.lastInboundAt ?? existing.lastMessageAt;
+      const lastActivityMs = Date.parse(lastActivityStr);
+      if (Number.isFinite(lastActivityMs) && nowMs - lastActivityMs >= idleTimeoutMs) {
+        logger.info(
+          {
+            event: 'whatsapp.session.expired_rotated',
+            previousSessionId: existing.sessionId,
+            phone: maskPhoneNumber(normalized),
+          },
+          'Previous inactive session expired; purging data and starting new session'
+        );
+        await this.killSession(normalized, existing);
+        existing = null;
+      }
+    }
+
+    const isNewSession = !existing;
+    const sessionId = existing?.sessionId ?? crypto.randomUUID();
+    const sessionStartedAt = existing?.sessionStartedAt ?? nowIso;
+    const lastInboundAt =
+      message.direction === 'inbound' ? nowIso : existing?.lastInboundAt;
+    const idleExpiresAtMs =
+      message.direction === 'inbound'
+        ? nowMs + idleTimeoutMs
+        : lastInboundAt
+          ? Date.parse(lastInboundAt) + idleTimeoutMs
+          : nowMs + idleTimeoutMs;
+    const sessionExpiresAt = new Date(idleExpiresAtMs).toISOString();
 
     const recentMessages = [
       ...(existing?.recentMessages ?? []),
@@ -183,18 +214,24 @@ export class RedisService {
         ? new Date(
             (Number.isFinite(inboundTsSeconds) && inboundTsSeconds > 0
               ? inboundTsSeconds + 86400
-              : Math.floor(Date.now() / 1000) + 86400) * 1000
+              : Math.floor(nowMs / 1000) + 86400) * 1000
           ).toISOString()
         : existing?.customerServiceWindowExpiresAt;
 
     const updated: ConversationState = {
+      sessionId,
+      sessionStartedAt,
+      ...(lastInboundAt ? { lastInboundAt } : {}),
+      ...(phoneNumberId || existing?.phoneNumberId
+        ? { phoneNumberId: phoneNumberId ?? existing?.phoneNumberId }
+        : {}),
       phone: normalized,
       contactName: contactName ?? existing?.contactName,
       lastDirection: message.direction,
       lastMessageType: message.type,
       lastMessagePreview: message.preview,
       lastMessageAt: nowIso,
-      sessionExpiresAt: expiresAtIso,
+      sessionExpiresAt,
       ...(windowExpiryIso
         ? { customerServiceWindowExpiresAt: windowExpiryIso }
         : {}),
@@ -228,6 +265,22 @@ export class RedisService {
       'EX',
       env.CONVERSATION_TTL_SECONDS
     );
+
+    if (message.direction === 'inbound') {
+      await client.zadd(ACTIVE_SESSIONS_KEY, idleExpiresAtMs, normalized);
+    }
+
+    if (isNewSession) {
+      logger.info(
+        {
+          event: 'whatsapp.session.started',
+          sessionId,
+          phone: maskPhoneNumber(normalized),
+          idleTimeoutSeconds: env.SESSION_IDLE_TIMEOUT_SECONDS,
+        },
+        'New WhatsApp conversation session started'
+      );
+    }
 
     return updated;
   }
@@ -372,6 +425,52 @@ export class RedisService {
   ): Promise<void> {
     const client = this.getClient();
     await client.del(`${CONVERSATIONAL_AUTOMATION_PREFIX}${phoneNumberId}`);
+  }
+
+  public async getExpiredActiveSessionPhones(
+    nowMs = Date.now(),
+    limit = 50
+  ): Promise<string[]> {
+    const client = this.getClient();
+    return client.zrangebyscore(ACTIVE_SESSIONS_KEY, '-inf', nowMs, 'LIMIT', 0, limit);
+  }
+
+  public async claimExpiredSession(phone: string): Promise<boolean> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return false;
+    const client = this.getClient();
+    const removed = await client.zrem(ACTIVE_SESSIONS_KEY, normalized);
+    return removed === 1;
+  }
+
+  public async requeueActiveSession(phone: string, expiresAtMs: number): Promise<void> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return;
+    const client = this.getClient();
+    await client.zadd(ACTIVE_SESSIONS_KEY, expiresAtMs, normalized);
+  }
+
+  public async killSession(
+    phone: string,
+    existing?: ConversationState | null
+  ): Promise<void> {
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) return;
+
+    const client = this.getClient();
+    const snapshot = existing !== undefined ? existing : await this.getConversation(normalized);
+
+    const keysToDelete = [`${CONV_PREFIX}${normalized}`];
+    if (snapshot?.recentMessages) {
+      for (const msg of snapshot.recentMessages) {
+        if (msg.id) {
+          keysToDelete.push(`${STATUS_PREFIX}${msg.id}`);
+        }
+      }
+    }
+
+    await client.del(...keysToDelete);
+    await client.zrem(ACTIVE_SESSIONS_KEY, normalized);
   }
 }
 

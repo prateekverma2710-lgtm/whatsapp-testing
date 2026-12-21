@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { redisService } from './services/redis';
+import { startSessionSweeper, stopSessionSweeper } from './services/sessionManager';
 import { formatErrorForLog, logger } from './utils/logger';
 
 async function startServer(): Promise<void> {
@@ -19,6 +20,7 @@ async function startServer(): Promise<void> {
   }
 
   const server = app.listen(env.PORT, () => {
+    startSessionSweeper();
     logger.info(
       {
         event: 'app.startup',
@@ -26,6 +28,7 @@ async function startServer(): Promise<void> {
         env: env.NODE_ENV,
         graphApiVersion: env.META_GRAPH_API_VERSION,
         webhookPath: '/webhook',
+        sessionIdleTimeoutSeconds: env.SESSION_IDLE_TIMEOUT_SECONDS,
       },
       'PayYantra WhatsApp Cloud Testing Platform started'
     );
@@ -37,6 +40,7 @@ async function startServer(): Promise<void> {
     if (isShuttingDown) return;
     isShuttingDown = true;
     logger.info({ event: 'app.shutdown_initiated', signal }, 'Graceful shutdown initiated');
+    stopSessionSweeper();
 
     server.close(async () => {
       try {

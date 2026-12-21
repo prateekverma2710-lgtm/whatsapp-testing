@@ -210,7 +210,8 @@ async function handleIncomingMessage(
       ...(selectedOptionId ? { selectedOptionId } : {}),
       ...(selectedOptionTitle ? { selectedOptionTitle } : {}),
     },
-    contactName
+    contactName,
+    phoneNumberId
   );
 
   if (env.MARK_INCOMING_AS_READ && phoneNumberId) {

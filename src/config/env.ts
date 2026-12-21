@@ -31,6 +31,7 @@ const envSchema = z.object({
   REDIS_URL: z.string().default('redis://localhost:6379'),
   CONVERSATION_TTL_SECONDS: z.coerce.number().int().positive().default(86400),
   DEDUP_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+  SESSION_IDLE_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(1800),
 
   ALLOWED_TEST_NUMBERS: z.string().default(''),
   AUTO_REPLY_ENABLED: booleanFromEnv.transform((v) => v ?? true),

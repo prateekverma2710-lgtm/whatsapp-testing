@@ -261,6 +261,10 @@ export interface TemporaryMessageInfo {
 }
 
 export interface ConversationState {
+  sessionId?: string;
+  sessionStartedAt?: string;
+  lastInboundAt?: string;
+  phoneNumberId?: string;
   phone: string;
   contactName?: string;
   lastDirection: 'inbound' | 'outbound';
