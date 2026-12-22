@@ -123,6 +123,10 @@ async function dispatchOutgoingAction(
   action: OutgoingConversationAction,
   phoneNumberId?: string
 ): Promise<SendMessageResponse> {
+  if (action.kind === 'image') {
+    return metaGraphApi.sendImageMessage(recipient, action.image, phoneNumberId);
+  }
+
   if (action.kind === 'interactive_buttons') {
     return metaGraphApi.sendInteractiveButtons(recipient, action.bodyText, action.buttons, {
       phoneNumberId,
@@ -1031,6 +1035,18 @@ export async function handleConversationTurn(
       }
       if (isWindowOrPolicyRejection) {
         return 'skipped_policy';
+      }
+      if (action.kind === 'image' && action.optional) {
+        logger.warn(
+          {
+            event: 'whatsapp.logo.send_failed',
+            requestId,
+            sessionId: sessionState.sessionId,
+            to: maskedTo,
+          },
+          'Optional logo image failed to send; continuing with welcome message'
+        );
+        continue;
       }
       return 'failed';
     }

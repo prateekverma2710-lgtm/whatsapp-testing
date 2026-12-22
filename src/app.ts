@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -134,6 +136,17 @@ export function createApp(): Express {
 
   app.get('/favicon.ico', (_req, res) => {
     res.sendStatus(204);
+  });
+
+  app.get('/assets/payyantra-logo.png', (_req, res) => {
+    const logoPath = path.resolve(process.cwd(), 'public', 'payyantra-logo.png');
+    if (!fs.existsSync(logoPath)) {
+      res.sendStatus(404);
+      return;
+    }
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.type('image/png').sendFile(logoPath);
   });
 
   app.use('/webhook', webhookRoutes);

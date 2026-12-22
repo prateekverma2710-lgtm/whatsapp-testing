@@ -101,11 +101,16 @@ const MENU_BY_ID = new Set<string>([
   ADDITIONAL_OPTION_IDS.SUPPORT,
 ]);
 
+function stripLeadingSymbols(value: string): string {
+  return value.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+}
+
 const MENU_BY_TITLE = new Map<string, string>();
 for (const pack of Object.values(LANGUAGE_PACKS)) {
   for (const opt of [...pack.mainMenuOptions, ...pack.additionalOptions]) {
     if (MENU_BY_ID.has(opt.id)) {
       MENU_BY_TITLE.set(normalizeMatchText(opt.title), opt.id);
+      MENU_BY_TITLE.set(normalizeMatchText(stripLeadingSymbols(opt.title)), opt.id);
     }
   }
 }
@@ -115,6 +120,7 @@ const PERIOD_BY_TITLE = new Map<string, CollectionPeriodId>();
 for (const pack of Object.values(LANGUAGE_PACKS)) {
   for (const opt of pack.collectionPeriodOptions) {
     PERIOD_BY_TITLE.set(normalizeMatchText(opt.title), opt.id);
+    PERIOD_BY_TITLE.set(normalizeMatchText(stripLeadingSymbols(opt.title)), opt.id);
   }
 }
 
@@ -130,7 +136,15 @@ for (const pack of Object.values(LANGUAGE_PACKS)) {
     NAVIGATION_OPTION_IDS.CHANGE_OPTIONS
   );
   NAV_BY_TITLE.set(
+    normalizeMatchText(stripLeadingSymbols(pack.navChangeOptionsTitle)),
+    NAVIGATION_OPTION_IDS.CHANGE_OPTIONS
+  );
+  NAV_BY_TITLE.set(
     normalizeMatchText(pack.navMainMenuTitle),
+    NAVIGATION_OPTION_IDS.MAIN_MENU
+  );
+  NAV_BY_TITLE.set(
+    normalizeMatchText(stripLeadingSymbols(pack.navMainMenuTitle)),
     NAVIGATION_OPTION_IDS.MAIN_MENU
   );
 }
@@ -138,9 +152,10 @@ for (const pack of Object.values(LANGUAGE_PACKS)) {
 const RESEND_TITLES = new Set<string>([
   'resend',
   'resend otp',
-  ...Object.values(LANGUAGE_PACKS).map((pack) =>
-    normalizeMatchText(pack.otpResendButtonTitle)
-  ),
+  ...Object.values(LANGUAGE_PACKS).flatMap((pack) => [
+    normalizeMatchText(pack.otpResendButtonTitle),
+    normalizeMatchText(stripLeadingSymbols(pack.otpResendButtonTitle)),
+  ]),
 ]);
 
 function resolveOptionIdIntent(

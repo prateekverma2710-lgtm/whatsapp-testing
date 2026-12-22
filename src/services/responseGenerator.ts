@@ -8,6 +8,13 @@ import type { InteractiveListSection, SupportedLanguage } from '../types/whatsap
 
 export type OutgoingConversationAction =
   | {
+      kind: 'image';
+      image: { link?: string; id?: string; caption?: string };
+      optional?: boolean;
+      recordType: 'image';
+      preview: string;
+    }
+  | {
       kind: 'text';
       body: string;
       recordType: 'text';
@@ -38,6 +45,9 @@ function textAction(body: string): OutgoingConversationAction {
   };
 }
 
+const DEFAULT_PAYYANTRA_LOGO_URL =
+  'https://whatsapp-testing-a43r.onrender.com/assets/payyantra-logo.png';
+
 export function buildWelcomeLanguageSequence(
   prefixText?: string
 ): OutgoingConversationAction[] {
@@ -47,7 +57,17 @@ export function buildWelcomeLanguageSequence(
   }
 
   actions.push(
-    textAction(WELCOME_MESSAGES.welcomeLine),
+    {
+      kind: 'image',
+      image: {
+        link: DEFAULT_PAYYANTRA_LOGO_URL,
+        caption: WELCOME_MESSAGES.logoCaption,
+      },
+      optional: true,
+      recordType: 'image',
+      preview: `[Logo: ${WELCOME_MESSAGES.logoCaption}]`,
+    },
+    textAction(WELCOME_MESSAGES.welcomeMessage),
     textAction(WELCOME_MESSAGES.languagePrompt),
     {
       kind: 'interactive_list',
@@ -59,6 +79,7 @@ export function buildWelcomeLanguageSequence(
           rows: WELCOME_MESSAGES.languageOptions.map((opt) => ({
             id: opt.id,
             title: opt.title,
+            ...(opt.description ? { description: opt.description } : {}),
           })),
         },
       ],

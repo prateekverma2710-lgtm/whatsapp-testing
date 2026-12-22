@@ -85,14 +85,24 @@ export interface LanguagePack {
 }
 
 export const WELCOME_MESSAGES = {
-  welcomeLine: 'Welcome to PayYantra - Payment Orchestration Platform',
-  languagePrompt: 'Please select your preferred language to continue.',
-  languageListBody: 'Preferred Language',
+  logoCaption: 'PayYantra Innovations Pvt Ltd',
+  welcomeMessage:
+    '👋 *Welcome to PayYantra*\nPayYantra Innovations Pvt Ltd is your trusted Payment Orchestration Platform.\nWe help merchants simplify collections, settlements, and digital payment operations effortlessly. 🚀',
+  languagePrompt: '🌐 Please select your preferred language to continue:',
+  languageListBody: '🗣️ Choose your preferred language below:',
   languageListButton: 'Select Language',
   languageListSectionTitle: 'Languages',
   languageOptions: [
-    { id: LANGUAGE_OPTION_IDS.EN, title: 'English' },
-    { id: LANGUAGE_OPTION_IDS.HI, title: 'Hindi' },
+    {
+      id: LANGUAGE_OPTION_IDS.EN,
+      title: 'English',
+      description: 'Continue in English',
+    },
+    {
+      id: LANGUAGE_OPTION_IDS.HI,
+      title: 'Hindi',
+      description: 'हिन्दी में जारी रखें',
+    },
   ] satisfies readonly MenuOptionSpec[],
 } as const;
 
@@ -101,78 +111,81 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
     code: 'en',
     label: 'English',
     greetingAfterLanguage:
-      'Namaste!\nYou can check your collection, settlement, and more.\nSelect an option to continue.',
-    mainMenuBody: 'Please choose an option from the PayYantra Main Menu:',
+      '🙏 *Namaste!*\nWelcome to your PayYantra Merchant Assistant. ✨\nYou can effortlessly track collections, review settlements, and access merchant support right here.\nPlease select an option below to continue. 👇',
+    mainMenuBody: '📌 *PayYantra Main Menu*\nChoose a service below to get started:',
     mainMenuButtonLabel: 'Main Menu',
     mainMenuSectionTitle: 'Services',
     mainMenuOptions: [
       {
         id: MAIN_MENU_OPTION_IDS.COLLECTION,
-        title: 'Check Collection',
+        title: '📊 Check Collection',
       },
       {
         id: MAIN_MENU_OPTION_IDS.SETTLEMENT,
-        title: 'Check Settlement',
+        title: '💸 Check Settlement',
       },
       {
         id: MAIN_MENU_OPTION_IDS.ALL_OPTIONS,
-        title: 'See All Options',
+        title: '📋 See All Options',
       },
     ],
-    additionalOptionsBody: 'Explore all PayYantra options below:',
+    additionalOptionsBody:
+      '📂 *All PayYantra Options*\nSelect any option below to proceed:',
     additionalOptionsButtonLabel: 'View Options',
     additionalOptionsSectionTitle: 'All Options',
     additionalOptions: [
       {
         id: MAIN_MENU_OPTION_IDS.COLLECTION,
-        title: 'Check Collection',
+        title: '📊 Check Collection',
       },
       {
         id: MAIN_MENU_OPTION_IDS.SETTLEMENT,
-        title: 'Check Settlement',
+        title: '💸 Check Settlement',
       },
       {
         id: ADDITIONAL_OPTION_IDS.COMPANY_INFO,
-        title: 'About PayYantra',
+        title: '🏢 About PayYantra',
       },
       {
         id: ADDITIONAL_OPTION_IDS.SUPPORT,
-        title: 'Help & Support',
+        title: '🎧 Help & Support',
       },
       {
         id: NAVIGATION_OPTION_IDS.MAIN_MENU,
-        title: 'Main Menu',
+        title: '🏠 Main Menu',
       },
     ],
     companyInfoReply:
-      'PayYantra Innovations Pvt Ltd provides intelligent payment orchestration solutions for merchants.',
+      '🏢 *About PayYantra Innovations Pvt Ltd*\nPayYantra is an intelligent Payment Orchestration Platform built to help merchants streamline collections, settlements, and digital payment operations with enterprise-grade reliability. 🚀',
     supportReply:
-      'For merchant support, please contact us at support@payyantra.com.',
-    otpPromptTest: (otp: string) =>
-      `Please enter the OTP to continue.`,
+      '🎧 *PayYantra Merchant Support*\nNeed assistance? Our support team is happy to help!\n📧 Reach us at: *support@payyantra.com*',
+    otpPromptTest: (_otp: string) =>
+      '🔐 *Security Verification*\nPlease enter your OTP to continue.',
     otpProviderUnavailable:
-      'OTP verification service is not yet configured. Please try again later.',
+      '🚧 *OTP Verification Coming Soon*\nLive OTP verification for your account is currently being enabled and will be live soon. Thank you for your patience! 🙏',
     otpVerifiedSuccess: (ttlMinutes: number) =>
-      `Verified successfully.\nYou can continue securely for the next ${ttlMinutes} minutes.`,
-    otpInvalidFormat: 'Please enter a valid numeric OTP to continue.',
+      `✅ *Verified Successfully!*\nYou can continue securely for the next ${ttlMinutes} minutes. 🛡️`,
+    otpInvalidFormat:
+      '⚠️ Please enter a valid numeric OTP (4–8 digits) to continue.',
     otpMismatch: (remainingAttempts: number) =>
-      `Invalid OTP. Please try again. Attempts remaining: ${remainingAttempts}.`,
-    otpExpired: 'Your OTP has expired. Please tap Resend OTP to receive a new code.',
+      `❌ *Incorrect OTP.*\nPlease try again. Attempts remaining: *${remainingAttempts}*.`,
+    otpExpired:
+      '⏳ *OTP Expired*\nPlease tap *Resend OTP* to receive a new code.',
     otpMaxAttemptsExceeded:
-      'Maximum OTP verification attempts exceeded. Please tap Resend OTP or send Hi to restart.',
+      '🚫 *Maximum OTP Attempts Exceeded*\nPlease tap *Resend OTP* or send *Hi* to restart your session.',
     otpResendCooldown: (remainingSeconds: number) =>
-      `Please wait ${remainingSeconds} seconds before requesting a new OTP.`,
-    otpResendButtonTitle: 'Resend OTP',
+      `⏱️ Please wait *${remainingSeconds} seconds* before requesting a new OTP.`,
+    otpResendButtonTitle: '🔄 Resend OTP',
     collectionPrompt:
-      'There are multiple options to fetch collection.\nSelect an option to continue.',
+      '📊 *Collection Summary*\nMultiple date ranges are available to fetch your collections.\nPlease select a period below to continue: 👇',
     collectionButtonLabel: 'Select Period',
     collectionSectionTitle: 'Collection Periods',
     collectionPeriodOptions: [
-      { id: 'PERIOD_TODAY', title: 'Today' },
-      { id: 'PERIOD_YESTERDAY', title: 'Yesterday' },
-      { id: 'PERIOD_LAST_7_DAYS', title: 'Last 7 days' },
-      { id: 'PERIOD_THIS_MONTH', title: 'This Month' },
-      { id: 'PERIOD_LAST_MONTH', title: 'Last Month' },
+      { id: 'PERIOD_TODAY', title: '📅 Today' },
+      { id: 'PERIOD_YESTERDAY', title: '📆 Yesterday' },
+      { id: 'PERIOD_LAST_7_DAYS', title: '📆 Last 7 days' },
+      { id: 'PERIOD_THIS_MONTH', title: '📊 This Month' },
+      { id: 'PERIOD_LAST_MONTH', title: '📁 Last Month' },
     ],
     collectionResultTemplate: ({
       periodTitle,
@@ -182,54 +195,55 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       successfulTransactions,
       totalReceivable,
     }) =>
-      `Collection Summary (${periodTitle}: ${startDate} to ${endDate})\n\nTotal Volume: ${totalVolume}\nSuccessful Transactions: ${successfulTransactions}\nTotal Receivable: ${totalReceivable}`,
+      `📊 *Collection Summary*\n🗓️ Period: *${periodTitle}* (${startDate} to ${endDate})\n\n💰 *Total Volume:* ${totalVolume}\n✅ *Successful Transactions:* ${successfulTransactions}\n🏦 *Total Receivable:* ${totalReceivable}`,
     collectionUnavailable:
-      'Collection information is currently unavailable. Please try again later.',
+      '🚀 *Collection Insights Coming Soon!*\nLive collection reporting for your merchant account is being connected and will be live soon. Stay tuned! 🙏',
     settlementUnavailable:
-      'Settlement information is currently unavailable. Please try again later.',
-    navigationBody: 'What would you like to do next?',
-    navChangeOptionsTitle: 'Change Options',
-    navMainMenuTitle: 'Main Menu',
+      '🚀 *Settlement Tracking Coming Soon!*\nLive settlement details and payout updates for your merchant account will be live soon. Stay tuned! 🙏',
+    navigationBody: '🧭 What would you like to do next?',
+    navChangeOptionsTitle: '🔁 Change Options',
+    navMainMenuTitle: '🏠 Main Menu',
     invalidSelectionPrompt:
-      'That option was not recognized. Please select a valid option from the menu below.',
+      'ℹ️ That option was not recognized. Please select a valid option from the menu below. 👇',
     staleSessionNotice:
-      'Your previous session has ended, so that earlier option is no longer active.',
+      '⏰ Your previous session has ended, so that earlier option is no longer active.',
     sessionClosedMessage:
-      'Thank you for contacting PayYantra! Your session has been closed due to inactivity. Send us a message anytime to start a new session.',
+      '🙏 Thank you for contacting PayYantra Innovations!\nYour session has been closed due to inactivity🔒.',
   },
   hi: {
     code: 'hi',
     label: 'Hindi',
     greetingAfterLanguage:
-      'नमस्ते!\nआप अपने कलेक्शन, सेटलमेंट और अन्य जानकारी देख सकते हैं।\nआगे बढ़ने के लिए एक विकल्प चुनें।',
-    mainMenuBody: 'कृपया PayYantra मुख्य मेनू से एक विकल्प चुनें:',
+      '🙏 *नमस्ते!*\nआपके PayYantra मर्चेंट असिस्टेंट में हार्दिक स्वागत है। ✨\nआप यहाँ अपने कलेक्शन का सारांश, सेटलमेंट स्थिति और मर्चेंट सहायता आसानी से देख सकते हैं।\nआगे बढ़ने के लिए कृपया नीचे दिए गए विकल्पों में से चुनें। 👇',
+    mainMenuBody: '📌 *PayYantra मुख्य मेनू*\nशुरू करने के लिए नीचे दी गई सेवाओं में से चुनें:',
     mainMenuButtonLabel: 'मुख्य मेनू',
     mainMenuSectionTitle: 'सेवाएं',
     mainMenuOptions: [
       {
         id: MAIN_MENU_OPTION_IDS.COLLECTION,
-        title: 'कलेक्शन देखें',
+        title: '📊 कलेक्शन देखें',
       },
       {
         id: MAIN_MENU_OPTION_IDS.SETTLEMENT,
-        title: 'सेटलमेंट देखें',
+        title: '💸 सेटलमेंट देखें',
       },
       {
         id: MAIN_MENU_OPTION_IDS.ALL_OPTIONS,
-        title: 'सभी विकल्प देखें',
+        title: '📋 सभी विकल्प देखें',
       },
     ],
-    additionalOptionsBody: 'नीचे दिए गए PayYantra विकल्पों में से चुनें:',
+    additionalOptionsBody:
+      '📂 *सभी PayYantra विकल्प*\nआगे बढ़ने के लिए नीचे से कोई भी विकल्प चुनें:',
     additionalOptionsButtonLabel: 'विकल्प देखें',
     additionalOptionsSectionTitle: 'सभी विकल्प',
     additionalOptions: [
       {
         id: MAIN_MENU_OPTION_IDS.COLLECTION,
-        title: 'कलेक्शन देखें',
+        title: '📊 कलेक्शन देखें',
       },
       {
         id: MAIN_MENU_OPTION_IDS.SETTLEMENT,
-        title: 'सेटलमेंट देखें',
+        title: '💸 सेटलमेंट देखें',
       },
       {
         id: ADDITIONAL_OPTION_IDS.COMPANY_INFO,
@@ -237,42 +251,44 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       },
       {
         id: ADDITIONAL_OPTION_IDS.SUPPORT,
-        title: 'सहायता और सपोर्ट',
+        title: '🎧 सहायता और सपोर्ट',
       },
       {
         id: NAVIGATION_OPTION_IDS.MAIN_MENU,
-        title: 'मुख्य मेनू',
+        title: '🏠 मुख्य मेनू',
       },
     ],
     companyInfoReply:
-      'PayYantra Innovations Pvt Ltd व्यापारियों के लिए पेमेंट ऑर्केस्ट्रेशन सेवाएं प्रदान करती है।',
+      '🏢 *PayYantra Innovations Pvt Ltd के बारे में*\nPayYantra एक इंटेलिजेंट पेमेंट ऑर्केस्ट्रेशन प्लेटफॉर्म है, जो व्यापारियों को डिजिटल कलेक्शन, सेटलमेंट और पेमेंट संचालन को सरल व विश्वसनीय बनाने में मदद करता है। 🚀',
     supportReply:
-      'सहायता के लिए कृपया हमसे support@payyantra.com पर संपर्क करें।',
+      '🎧 *PayYantra मर्चेंट सहायता*\nसहायता चाहिए? हमारी सपोर्ट टीम आपकी मदद के लिए उपलब्ध है!\n📧 ईमेल करें: *support@payyantra.com*',
     otpPromptTest: (_otp: string) =>
-      `कृपया आगे बढ़ने के लिए OTP दर्ज करें।`,
+      '🔐 *सुरक्षा सत्यापन*\nकृपया आगे बढ़ने के लिए अपना OTP दर्ज करें।',
     otpProviderUnavailable:
-      'OTP सत्यापन सेवा अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें।',
+      '🚧 *OTP सत्यापन जल्द ही लाइव होगा*\nआपके खाते के लिए लाइव OTP सेवा जोड़ी जा रही है और जल्द ही उपलब्ध होगी। आपके धैर्य के लिए धन्यवाद! 🙏',
     otpVerifiedSuccess: (ttlMinutes: number) =>
-      `सफलतापूर्वक सत्यापित हो गया।\nआप अगले ${ttlMinutes} मिनट तक सुरक्षित रूप से आगे बढ़ सकते हैं।`,
-    otpInvalidFormat: 'कृपया आगे बढ़ने के लिए मान्य अंकों वाला OTP दर्ज करें।',
+      `✅ *सफलतापूर्वक सत्यापित!*\nआप अगले ${ttlMinutes} मिनट तक सुरक्षित रूप से आगे बढ़ सकते हैं। 🛡️`,
+    otpInvalidFormat:
+      '⚠️ कृपया आगे बढ़ने के लिए मान्य अंकों वाला OTP (4–8 अंक) दर्ज करें।',
     otpMismatch: (remainingAttempts: number) =>
-      `अमान्य OTP। कृपया पुनः प्रयास करें। शेष प्रयास: ${remainingAttempts}।`,
-    otpExpired: 'आपका OTP समाप्त हो गया है। नया OTP पाने के लिए OTP फिर से भेजें दबाएं।',
+      `❌ *अमान्य OTP।*\nकृपया पुनः प्रयास करें। शेष प्रयास: *${remainingAttempts}*।`,
+    otpExpired:
+      '⏳ *OTP समाप्त हो गया*\nनया कोड पाने के लिए कृपया *OTP फिर से भेजें* पर टैप करें।',
     otpMaxAttemptsExceeded:
-      'OTP सत्यापन के अधिकतम प्रयास पूरे हो गए हैं। कृपया OTP फिर से भेजें दबाएं या Hi भेजें।',
+      '🚫 *OTP के अधिकतम प्रयास पूरे हो गए*\nकृपया *OTP फिर से भेजें* पर टैप करें या नया सत्र शुरू करने के लिए *Hi* भेजें।',
     otpResendCooldown: (remainingSeconds: number) =>
-      `नया OTP मांगने से पहले कृपया ${remainingSeconds} सेकंड प्रतीक्षा करें।`,
-    otpResendButtonTitle: 'OTP फिर से भेजें',
+      `⏱️ नया OTP मांगने से पहले कृपया *${remainingSeconds} सेकंड* प्रतीक्षा करें।`,
+    otpResendButtonTitle: '🔄 OTP फिर से भेजें',
     collectionPrompt:
-      'कलेक्शन देखने के लिए कई विकल्प उपलब्ध हैं।\nआगे बढ़ने के लिए एक विकल्प चुनें।',
+      '📊 *कलेक्शन सारांश*\nआपका कलेक्शन देखने के लिए कई विकल्प उपलब्ध हैं।\nआगे बढ़ने के लिए कृपया नीचे दी गई अवधि चुनें: 👇',
     collectionButtonLabel: 'अवधि चुनें',
     collectionSectionTitle: 'कलेक्शन अवधि',
     collectionPeriodOptions: [
-      { id: 'PERIOD_TODAY', title: 'आज' },
-      { id: 'PERIOD_YESTERDAY', title: 'कल (बीता हुआ)' },
-      { id: 'PERIOD_LAST_7_DAYS', title: 'पिछले 7 दिन' },
-      { id: 'PERIOD_THIS_MONTH', title: 'इस महीने' },
-      { id: 'PERIOD_LAST_MONTH', title: 'पिछले महीने' },
+      { id: 'PERIOD_TODAY', title: '📅 आज' },
+      { id: 'PERIOD_YESTERDAY', title: '📆 कल (बीता हुआ)' },
+      { id: 'PERIOD_LAST_7_DAYS', title: '📆 पिछले 7 दिन' },
+      { id: 'PERIOD_THIS_MONTH', title: '📊 इस महीने' },
+      { id: 'PERIOD_LAST_MONTH', title: '📁 पिछले महीने' },
     ],
     collectionResultTemplate: ({
       periodTitle,
@@ -282,20 +298,20 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       successfulTransactions,
       totalReceivable,
     }) =>
-      `कलेक्शन सारांश (${periodTitle}: ${startDate} से ${endDate})\n\nTotal Volume: ${totalVolume}\nSuccessful Transactions: ${successfulTransactions}\nTotal Receivable: ${totalReceivable}`,
+      `📊 *कलेक्शन सारांश*\n🗓️ अवधि: *${periodTitle}* (${startDate} से ${endDate})\n\n💰 *Total Volume:* ${totalVolume}\n✅ *Successful Transactions:* ${successfulTransactions}\n🏦 *Total Receivable:* ${totalReceivable}`,
     collectionUnavailable:
-      'कलेक्शन जानकारी वर्तमान में उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें।',
+      '🚀 *कलेक्शन जानकारी जल्द ही लाइव होगी!*\nआपके मर्चेंट खाते के लिए लाइव कलेक्शन रिपोर्टिंग जोड़ी जा रही है और जल्द ही उपलब्ध होगी। जुड़े रहें! 🙏',
     settlementUnavailable:
-      'सेटलमेंट जानकारी वर्तमान में उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें।',
-    navigationBody: 'आप आगे क्या करना चाहेंगे?',
-    navChangeOptionsTitle: 'विकल्प बदलें',
-    navMainMenuTitle: 'मुख्य मेनू',
+      '🚀 *सेटलमेंट जानकारी जल्द ही लाइव होगी!*\nआपके मर्चेंट खाते के लिए लाइव सेटलमेंट विवरण और पेआउट अपडेट जल्द ही उपलब्ध होंगे। जुड़े रहें! 🙏',
+    navigationBody: '🧭 आप आगे क्या करना चाहेंगे?',
+    navChangeOptionsTitle: '🔁 विकल्प बदलें',
+    navMainMenuTitle: '🏠 मुख्य मेनू',
     invalidSelectionPrompt:
-      'यह विकल्प मान्य नहीं है। कृपया नीचे दिए गए मेनू से सही विकल्प चुनें।',
+      'ℹ️ यह विकल्प मान्य नहीं है। कृपया नीचे दिए गए मेनू से सही विकल्प चुनें। 👇',
     staleSessionNotice:
-      'आपका पिछला सत्र समाप्त हो चुका है, इसलिए वह पुराना विकल्प अब सक्रिय नहीं है।',
+      '⏰ आपका पिछला सत्र समाप्त हो चुका है, इसलिए वह पुराना विकल्प अब सक्रिय नहीं है।',
     sessionClosedMessage:
-      'PayYantra से संपर्क करने के लिए धन्यवाद! निष्क्रियता के कारण आपका सत्र समाप्त कर दिया गया है। नया सत्र शुरू करने के लिए कभी भी संदेश भेजें।',
+      '🙏 PayYantra Innovations से संपर्क करने के लिए धन्यवाद!\nनिष्क्रियता के कारण आपका सत्र समाप्त कर दिया गया है🔒।',
   },
 };
 

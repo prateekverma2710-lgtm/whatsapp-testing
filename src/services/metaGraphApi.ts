@@ -429,6 +429,21 @@ export class MetaGraphApiService {
     return this.sendRawPayload(payload, options?.phoneNumberId);
   }
 
+  public async sendImageMessage(
+    to: string,
+    image: { link?: string; id?: string; caption?: string },
+    phoneNumberId?: string
+  ): Promise<SendMessageResponse> {
+    const payload: ExtendedOutgoingMessage = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: normalizePhoneNumber(to),
+      type: 'image',
+      image,
+    };
+    return this.sendRawPayload(payload, phoneNumberId);
+  }
+
   public async sendInteractiveButtons(
     to: string,
     bodyText: string,
