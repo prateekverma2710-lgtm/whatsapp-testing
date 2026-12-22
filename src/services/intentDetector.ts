@@ -105,12 +105,21 @@ function stripLeadingSymbols(value: string): string {
   return value.replace(/^[^\p{L}\p{N}]+/u, '').trim();
 }
 
+function getTitleVariants(title: string): string[] {
+  return [normalizeMatchText(title), normalizeMatchText(stripLeadingSymbols(title))];
+}
+
+function addTitleAliases<T>(map: Map<string, T>, title: string, value: T): void {
+  for (const variant of getTitleVariants(title)) {
+    if (variant) map.set(variant, value);
+  }
+}
+
 const MENU_BY_TITLE = new Map<string, string>();
 for (const pack of Object.values(LANGUAGE_PACKS)) {
   for (const opt of [...pack.mainMenuOptions, ...pack.additionalOptions]) {
     if (MENU_BY_ID.has(opt.id)) {
-      MENU_BY_TITLE.set(normalizeMatchText(opt.title), opt.id);
-      MENU_BY_TITLE.set(normalizeMatchText(stripLeadingSymbols(opt.title)), opt.id);
+      addTitleAliases(MENU_BY_TITLE, opt.title, opt.id);
     }
   }
 }
@@ -119,8 +128,7 @@ const PERIOD_BY_ID = new Set<string>(COLLECTION_PERIOD_IDS);
 const PERIOD_BY_TITLE = new Map<string, CollectionPeriodId>();
 for (const pack of Object.values(LANGUAGE_PACKS)) {
   for (const opt of pack.collectionPeriodOptions) {
-    PERIOD_BY_TITLE.set(normalizeMatchText(opt.title), opt.id);
-    PERIOD_BY_TITLE.set(normalizeMatchText(stripLeadingSymbols(opt.title)), opt.id);
+    addTitleAliases(PERIOD_BY_TITLE, opt.title, opt.id);
   }
 }
 
@@ -131,31 +139,16 @@ const NAV_BY_ID = new Set<string>([
 
 const NAV_BY_TITLE = new Map<string, string>();
 for (const pack of Object.values(LANGUAGE_PACKS)) {
-  NAV_BY_TITLE.set(
-    normalizeMatchText(pack.navChangeOptionsTitle),
-    NAVIGATION_OPTION_IDS.CHANGE_OPTIONS
-  );
-  NAV_BY_TITLE.set(
-    normalizeMatchText(stripLeadingSymbols(pack.navChangeOptionsTitle)),
-    NAVIGATION_OPTION_IDS.CHANGE_OPTIONS
-  );
-  NAV_BY_TITLE.set(
-    normalizeMatchText(pack.navMainMenuTitle),
-    NAVIGATION_OPTION_IDS.MAIN_MENU
-  );
-  NAV_BY_TITLE.set(
-    normalizeMatchText(stripLeadingSymbols(pack.navMainMenuTitle)),
-    NAVIGATION_OPTION_IDS.MAIN_MENU
-  );
+  addTitleAliases(NAV_BY_TITLE, pack.navChangeOptionsTitle, NAVIGATION_OPTION_IDS.CHANGE_OPTIONS);
+  addTitleAliases(NAV_BY_TITLE, pack.navMainMenuTitle, NAVIGATION_OPTION_IDS.MAIN_MENU);
 }
 
 const RESEND_TITLES = new Set<string>([
   'resend',
   'resend otp',
-  ...Object.values(LANGUAGE_PACKS).flatMap((pack) => [
-    normalizeMatchText(pack.otpResendButtonTitle),
-    normalizeMatchText(stripLeadingSymbols(pack.otpResendButtonTitle)),
-  ]),
+  ...Object.values(LANGUAGE_PACKS).flatMap((pack) =>
+    getTitleVariants(pack.otpResendButtonTitle)
+  ),
 ]);
 
 function resolveOptionIdIntent(

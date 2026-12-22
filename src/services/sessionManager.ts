@@ -6,9 +6,6 @@ import { metaGraphApi } from './metaGraphApi';
 import { isRecipientPermitted } from './recipientPolicy';
 import { redisService } from './redis';
 
-export const SESSION_CLOSED_MESSAGE =
-  '🙏 Thank you for contacting PayYantra Innovations!\nYour session has been closed due to inactivity🔒.';
-
 const SESSION_SWEEP_INTERVAL_MS = 30_000;
 const CUSTOMER_SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
 

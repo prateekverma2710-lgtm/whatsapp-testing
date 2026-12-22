@@ -89,7 +89,6 @@ export const WELCOME_MESSAGES = {
   welcomeMessage:
     '👋 *Welcome to PayYantra*\nPayYantra Innovations Pvt Ltd is your trusted Payment Orchestration Platform.\nWe help merchants simplify collections, settlements, and digital payment operations effortlessly. 🚀',
   languagePrompt: '🌐 Please select your preferred language to continue:',
-  languageListBody: '🗣️ Choose your preferred language below:',
   languageListButton: 'Select Language',
   languageListSectionTitle: 'Languages',
   languageOptions: [

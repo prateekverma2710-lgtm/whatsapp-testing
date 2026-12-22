@@ -3,6 +3,7 @@ import {
   NAVIGATION_OPTION_IDS,
   OTP_ACTION_IDS,
   WELCOME_MESSAGES,
+  type MenuOptionSpec,
 } from '../config/languages';
 import type { InteractiveListSection, SupportedLanguage } from '../types/whatsapp';
 
@@ -45,18 +46,53 @@ function textAction(body: string): OutgoingConversationAction {
   };
 }
 
+function listAction(params: {
+  bodyText: string;
+  buttonLabel: string;
+  sectionTitle: string;
+  options: readonly MenuOptionSpec[];
+  previewLabel: string;
+}): OutgoingConversationAction {
+  return {
+    kind: 'interactive_list',
+    bodyText: params.bodyText,
+    buttonLabel: params.buttonLabel,
+    sections: [
+      {
+        title: params.sectionTitle,
+        rows: params.options.map((opt) => ({
+          id: opt.id,
+          title: opt.title,
+          ...(opt.description ? { description: opt.description } : {}),
+        })),
+      },
+    ],
+    recordType: 'interactive:list',
+    preview: `[${params.previewLabel}: ${params.options.map((o) => o.title).join(' | ')}]`,
+  };
+}
+
+function buttonsAction(
+  bodyText: string,
+  buttons: Array<{ id: string; title: string }>,
+  previewLabel: string
+): OutgoingConversationAction {
+  return {
+    kind: 'interactive_buttons',
+    bodyText,
+    buttons,
+    recordType: 'interactive:button',
+    preview: `[${previewLabel}: ${buttons.map((b) => b.title).join(' | ')}]`,
+  };
+}
+
 const DEFAULT_PAYYANTRA_LOGO_URL =
   'https://whatsapp-testing-a43r.onrender.com/assets/payyantra-logo.png';
 
 export function buildWelcomeLanguageSequence(
   prefixText?: string
 ): OutgoingConversationAction[] {
-  const actions: OutgoingConversationAction[] = [];
-  if (prefixText) {
-    actions.push(textAction(prefixText));
-  }
-
-  actions.push(
+  const actions: OutgoingConversationAction[] = [
     {
       kind: 'image',
       image: {
@@ -67,25 +103,21 @@ export function buildWelcomeLanguageSequence(
       recordType: 'image',
       preview: `[Logo: ${WELCOME_MESSAGES.logoCaption}]`,
     },
+  ];
+
+  if (prefixText) {
+    actions.push(textAction(prefixText));
+  }
+
+  actions.push(
     textAction(WELCOME_MESSAGES.welcomeMessage),
-    textAction(WELCOME_MESSAGES.languagePrompt),
-    {
-      kind: 'interactive_list',
-      bodyText: WELCOME_MESSAGES.languageListBody,
+    listAction({
+      bodyText: WELCOME_MESSAGES.languagePrompt,
       buttonLabel: WELCOME_MESSAGES.languageListButton,
-      sections: [
-        {
-          title: WELCOME_MESSAGES.languageListSectionTitle,
-          rows: WELCOME_MESSAGES.languageOptions.map((opt) => ({
-            id: opt.id,
-            title: opt.title,
-            ...(opt.description ? { description: opt.description } : {}),
-          })),
-        },
-      ],
-      recordType: 'interactive:list',
-      preview: `[Language List: ${WELCOME_MESSAGES.languageOptions.map((o) => o.title).join(' | ')}]`,
-    }
+      sectionTitle: WELCOME_MESSAGES.languageListSectionTitle,
+      options: WELCOME_MESSAGES.languageOptions,
+      previewLabel: 'Language List',
+    })
   );
 
   return actions;
@@ -102,27 +134,17 @@ export function buildMainMenuActions(
     actions.push(textAction(options.prefixText));
   }
 
-  if (options?.includeGreeting) {
-    actions.push(textAction(pack.greetingAfterLanguage));
-  }
-
-  actions.push({
-    kind: 'interactive_list',
-    bodyText: pack.mainMenuBody,
-    buttonLabel: pack.mainMenuButtonLabel,
-    sections: [
-      {
-        title: pack.mainMenuSectionTitle,
-        rows: pack.mainMenuOptions.map((opt) => ({
-          id: opt.id,
-          title: opt.title,
-          ...(opt.description ? { description: opt.description } : {}),
-        })),
-      },
-    ],
-    recordType: 'interactive:list',
-    preview: `[Main Menu (${pack.code}): ${pack.mainMenuOptions.map((o) => o.title).join(' | ')}]`,
-  });
+  actions.push(
+    listAction({
+      bodyText: options?.includeGreeting
+        ? pack.greetingAfterLanguage
+        : pack.mainMenuBody,
+      buttonLabel: pack.mainMenuButtonLabel,
+      sectionTitle: pack.mainMenuSectionTitle,
+      options: pack.mainMenuOptions,
+      previewLabel: `Main Menu (${pack.code})`,
+    })
+  );
 
   return actions;
 }
@@ -137,23 +159,15 @@ export function buildAdditionalOptionsActions(
     actions.push(textAction(prefixText));
   }
 
-  actions.push({
-    kind: 'interactive_list',
-    bodyText: pack.additionalOptionsBody,
-    buttonLabel: pack.additionalOptionsButtonLabel,
-    sections: [
-      {
-        title: pack.additionalOptionsSectionTitle,
-        rows: pack.additionalOptions.map((opt) => ({
-          id: opt.id,
-          title: opt.title,
-          ...(opt.description ? { description: opt.description } : {}),
-        })),
-      },
-    ],
-    recordType: 'interactive:list',
-    preview: `[Additional Options (${pack.code}): ${pack.additionalOptions.map((o) => o.title).join(' | ')}]`,
-  });
+  actions.push(
+    listAction({
+      bodyText: pack.additionalOptionsBody,
+      buttonLabel: pack.additionalOptionsButtonLabel,
+      sectionTitle: pack.additionalOptionsSectionTitle,
+      options: pack.additionalOptions,
+      previewLabel: `Additional Options (${pack.code})`,
+    })
+  );
 
   return actions;
 }
@@ -164,16 +178,14 @@ export function buildOtpPromptActions(
 ): OutgoingConversationAction[] {
   const pack = getLanguagePack(language);
   return [
-    {
-      kind: 'interactive_buttons',
+    buttonsAction(
       bodyText,
-      buttons: [
+      [
         { id: OTP_ACTION_IDS.RESEND, title: pack.otpResendButtonTitle },
         { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
       ],
-      recordType: 'interactive:button',
-      preview: `[OTP Prompt (${pack.code}): Resend OTP | Main Menu]`,
-    },
+      `OTP Prompt (${pack.code})`
+    ),
   ];
 }
 
@@ -188,22 +200,15 @@ export function buildCollectionPeriodActions(
     actions.push(textAction(prefixText));
   }
 
-  actions.push(textAction(pack.collectionPrompt), {
-    kind: 'interactive_list',
-    bodyText: pack.collectionSectionTitle,
-    buttonLabel: pack.collectionButtonLabel,
-    sections: [
-      {
-        title: pack.collectionSectionTitle,
-        rows: pack.collectionPeriodOptions.map((opt) => ({
-          id: opt.id,
-          title: opt.title,
-        })),
-      },
-    ],
-    recordType: 'interactive:list',
-    preview: `[Collection Periods (${pack.code}): ${pack.collectionPeriodOptions.map((o) => o.title).join(' | ')}]`,
-  });
+  actions.push(
+    listAction({
+      bodyText: pack.collectionPrompt,
+      buttonLabel: pack.collectionButtonLabel,
+      sectionTitle: pack.collectionSectionTitle,
+      options: pack.collectionPeriodOptions,
+      previewLabel: `Collection Periods (${pack.code})`,
+    })
+  );
 
   return actions;
 }
@@ -215,20 +220,16 @@ export function buildNavigationResultActions(
   const pack = getLanguagePack(language);
   const actions: OutgoingConversationAction[] = resultMessages.map((msg) => textAction(msg));
 
-  actions.push({
-    kind: 'interactive_buttons',
-    bodyText: pack.navigationBody,
-    buttons: [
-      { id: NAVIGATION_OPTION_IDS.CHANGE_OPTIONS, title: pack.navChangeOptionsTitle },
-      { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
-    ],
-    recordType: 'interactive:button',
-    preview: `[Navigation (${pack.code}): ${pack.navChangeOptionsTitle} | ${pack.navMainMenuTitle}]`,
-  });
+  actions.push(
+    buttonsAction(
+      pack.navigationBody,
+      [
+        { id: NAVIGATION_OPTION_IDS.CHANGE_OPTIONS, title: pack.navChangeOptionsTitle },
+        { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
+      ],
+      `Navigation (${pack.code})`
+    )
+  );
 
   return actions;
-}
-
-export function buildTextOnlyAction(body: string): OutgoingConversationAction[] {
-  return [textAction(body)];
 }

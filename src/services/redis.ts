@@ -299,6 +299,19 @@ export class RedisService {
     return { active: true, state: existing };
   }
 
+  private async saveConversationState(
+    normalizedPhone: string,
+    state: ConversationState
+  ): Promise<void> {
+    const client = this.getClient();
+    await client.set(
+      `${CONV_PREFIX}${normalizedPhone}`,
+      JSON.stringify(state),
+      'EX',
+      env.CONVERSATION_TTL_SECONDS
+    );
+  }
+
   public async recordMessage(
     phone: string,
     message: TemporaryMessageInfo,
@@ -307,7 +320,6 @@ export class RedisService {
   ): Promise<ConversationState> {
     const normalized = normalizePhoneNumber(phone);
     const client = this.getClient();
-    const key = `${CONV_PREFIX}${normalized}`;
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const idleTimeoutMs = env.SESSION_IDLE_TIMEOUT_SECONDS * 1000;
@@ -426,12 +438,7 @@ export class RedisService {
       recentMessages,
     };
 
-    await client.set(
-      key,
-      JSON.stringify(updated),
-      'EX',
-      env.CONVERSATION_TTL_SECONDS
-    );
+    await this.saveConversationState(normalized, updated);
 
     if (message.direction === 'inbound') {
       await client.zadd(ACTIVE_SESSIONS_KEY, idleExpiresAtMs, normalized);
@@ -462,19 +469,13 @@ export class RedisService {
     const existing = await this.getConversation(normalized);
     if (!existing) return null;
 
-    const client = this.getClient();
     const updated: ConversationState = {
       ...existing,
       ...patch,
       phone: normalized,
     };
 
-    await client.set(
-      `${CONV_PREFIX}${normalized}`,
-      JSON.stringify(updated),
-      'EX',
-      env.CONVERSATION_TTL_SECONDS
-    );
+    await this.saveConversationState(normalized, updated);
 
     return updated;
   }
@@ -491,7 +492,6 @@ export class RedisService {
     const existing = await this.getConversation(normalized);
     if (!existing) return;
 
-    const client = this.getClient();
     const updatedMessages = existing.recentMessages.map((msg) =>
       msg.id === messageId
         ? {
@@ -514,12 +514,7 @@ export class RedisService {
       recentMessages: updatedMessages,
     };
 
-    await client.set(
-      `${CONV_PREFIX}${normalized}`,
-      JSON.stringify(updated),
-      'EX',
-      env.CONVERSATION_TTL_SECONDS
-    );
+    await this.saveConversationState(normalized, updated);
   }
 
   public async updateMessageStatus(status: WebhookMessageStatus): Promise<void> {
@@ -558,12 +553,7 @@ export class RedisService {
       recentMessages: updatedMessages,
     };
 
-    await client.set(
-      `${CONV_PREFIX}${normalized}`,
-      JSON.stringify(updated),
-      'EX',
-      env.CONVERSATION_TTL_SECONDS
-    );
+    await this.saveConversationState(normalized, updated);
   }
 
   public async getMessageStatus(

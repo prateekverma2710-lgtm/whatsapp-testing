@@ -33,7 +33,6 @@ import {
   buildMainMenuActions,
   buildNavigationResultActions,
   buildOtpPromptActions,
-  buildTextOnlyAction,
   buildWelcomeLanguageSequence,
   type OutgoingConversationAction,
 } from './responseGenerator';
@@ -433,24 +432,37 @@ async function executeSettlementWorkflow(
   return buildNavigationResultActions(language, messages);
 }
 
+async function openCollectionPeriodSelection(
+  state: ConversationState,
+  language: SupportedLanguage,
+  requestId?: string,
+  prefixText?: string
+): Promise<OutgoingConversationAction[]> {
+  if (!isAuthValid(state)) {
+    return initiateOtpStep(state, language, MAIN_MENU_OPTION_IDS.COLLECTION, requestId);
+  }
+
+  await transitionState(
+    state,
+    'COLLECTION_PERIOD_SELECTION',
+    { selectedMenuOption: MAIN_MENU_OPTION_IDS.COLLECTION },
+    requestId
+  );
+  return buildCollectionPeriodActions(language, prefixText);
+}
+
 async function handleProtectedMenuSelection(
   state: ConversationState,
   language: SupportedLanguage,
   menuId: 'MENU_COLLECTION' | 'MENU_SETTLEMENT',
   requestId?: string
 ): Promise<OutgoingConversationAction[]> {
-  if (!isAuthValid(state)) {
-    return initiateOtpStep(state, language, menuId, requestId);
+  if (menuId === MAIN_MENU_OPTION_IDS.COLLECTION) {
+    return openCollectionPeriodSelection(state, language, requestId);
   }
 
-  if (menuId === MAIN_MENU_OPTION_IDS.COLLECTION) {
-    await transitionState(
-      state,
-      'COLLECTION_PERIOD_SELECTION',
-      { selectedMenuOption: menuId },
-      requestId
-    );
-    return buildCollectionPeriodActions(language);
+  if (!isAuthValid(state)) {
+    return initiateOtpStep(state, language, menuId, requestId);
   }
 
   return executeSettlementWorkflow(state, language, requestId);
@@ -807,20 +819,10 @@ async function resolveConversationActions(
 
     if (detection.selectedOptionId === NAVIGATION_OPTION_IDS.CHANGE_OPTIONS) {
       if (currentState === 'COLLECTION_RESULT') {
-        if (!isAuthValid(sessionState)) {
-          return initiateOtpStep(
-            sessionState,
-            language,
-            MAIN_MENU_OPTION_IDS.COLLECTION,
-            requestId
-          );
-        }
-        await transitionState(sessionState, 'COLLECTION_PERIOD_SELECTION', {}, requestId);
-        return buildCollectionPeriodActions(language);
+        return openCollectionPeriodSelection(sessionState, language, requestId);
       }
 
       if (currentState === 'ADDITIONAL_OPTIONS') {
-        await transitionState(sessionState, 'ADDITIONAL_OPTIONS', {}, requestId);
         return buildAdditionalOptionsActions(language);
       }
 
@@ -831,16 +833,7 @@ async function resolveConversationActions(
 
   if (detection.intent === 'NAV_BACK') {
     if (currentState === 'COLLECTION_RESULT') {
-      if (!isAuthValid(sessionState)) {
-        return initiateOtpStep(
-          sessionState,
-          language,
-          MAIN_MENU_OPTION_IDS.COLLECTION,
-          requestId
-        );
-      }
-      await transitionState(sessionState, 'COLLECTION_PERIOD_SELECTION', {}, requestId);
-      return buildCollectionPeriodActions(language);
+      return openCollectionPeriodSelection(sessionState, language, requestId);
     }
 
     await transitionState(sessionState, 'MAIN_MENU', {}, requestId);
@@ -860,15 +853,12 @@ async function resolveConversationActions(
     case 'OTP_PENDING':
       return buildOtpPromptActions(language, pack.otpInvalidFormat);
     case 'COLLECTION_PERIOD_SELECTION':
-      if (!isAuthValid(sessionState)) {
-        return initiateOtpStep(
-          sessionState,
-          language,
-          MAIN_MENU_OPTION_IDS.COLLECTION,
-          requestId
-        );
-      }
-      return buildCollectionPeriodActions(language, pack.invalidSelectionPrompt);
+      return openCollectionPeriodSelection(
+        sessionState,
+        language,
+        requestId,
+        pack.invalidSelectionPrompt
+      );
     case 'MAIN_MENU':
     case 'OTP_VERIFIED':
     case 'COLLECTION_RESULT':
@@ -999,6 +989,15 @@ export async function handleConversationTurn(
         },
         'Automatic WhatsApp reply sent'
       );
+
+      // Give Meta's media fetcher a brief window so the logo arrives before following text messages
+      if (
+        env.NODE_ENV !== 'test' &&
+        action.kind === 'image' &&
+        index < actions.length - 1
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+      }
     } catch (err) {
       const isWindowOrPolicyRejection =
         err instanceof MetaApiError &&
