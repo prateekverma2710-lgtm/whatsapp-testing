@@ -180,10 +180,7 @@ export function buildOtpPromptActions(
   return [
     buttonsAction(
       bodyText,
-      [
-        { id: OTP_ACTION_IDS.RESEND, title: pack.otpResendButtonTitle },
-        { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
-      ],
+      [{ id: OTP_ACTION_IDS.RESEND, title: pack.otpResendButtonTitle }],
       `OTP Prompt (${pack.code})`
     ),
   ];

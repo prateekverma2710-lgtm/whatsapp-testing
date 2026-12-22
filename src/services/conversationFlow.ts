@@ -205,7 +205,7 @@ async function trySendReengagementTemplate(
 async function initiateOtpStep(
   state: ConversationState,
   language: SupportedLanguage,
-  pendingProtectedAction: 'MENU_COLLECTION' | 'MENU_SETTLEMENT',
+  pendingProtectedAction?: 'MENU_COLLECTION' | 'MENU_SETTLEMENT',
   requestId?: string
 ): Promise<OutgoingConversationAction[]> {
   const pack = getLanguagePack(language);
@@ -542,17 +542,17 @@ async function resolveConversationActions(
       'Customer preferred language selected'
     );
 
-    await transitionState(
-      sessionState,
-      'MAIN_MENU',
-      {
+    const updatedWithLang =
+      (await redisService.updateConversationState(sessionState.phone, {
         language: chosenLanguage,
         selectedMenuOption: detection.selectedOptionId,
-      },
-      requestId
-    );
+      })) ?? {
+        ...sessionState,
+        language: chosenLanguage,
+        selectedMenuOption: detection.selectedOptionId,
+      };
 
-    return buildMainMenuActions(chosenLanguage, { includeGreeting: true });
+    return initiateOtpStep(updatedWithLang, chosenLanguage, undefined, requestId);
   }
 
   if (detection.intent === 'META_ICEBREAKER' && detection.matchedPrompt) {
@@ -659,7 +659,7 @@ async function resolveConversationActions(
       return buildOtpPromptActions(language, pack.otpResendCooldown(remainingSeconds));
     }
 
-    const pendingAction = sessionState.pendingProtectedAction ?? 'MENU_COLLECTION';
+    const pendingAction = sessionState.pendingProtectedAction;
     return initiateOtpStep(sessionState, language, pendingAction, requestId);
   }
 
@@ -790,7 +790,10 @@ async function resolveConversationActions(
     }
 
     await transitionState(verifiedState, 'MAIN_MENU', {}, requestId);
-    return buildMainMenuActions(language, { prefixText: successText });
+    return buildMainMenuActions(language, {
+      includeGreeting: true,
+      prefixText: successText,
+    });
   }
 
   if (detection.intent === 'SELECT_COLLECTION_PERIOD' && detection.selectedPeriod) {
@@ -813,11 +816,17 @@ async function resolveConversationActions(
 
   if (detection.intent === 'NAVIGATE' && detection.selectedOptionId) {
     if (detection.selectedOptionId === NAVIGATION_OPTION_IDS.MAIN_MENU) {
+      if (!isAuthValid(sessionState)) {
+        return initiateOtpStep(sessionState, language, undefined, requestId);
+      }
       await transitionState(sessionState, 'MAIN_MENU', {}, requestId);
       return buildMainMenuActions(language);
     }
 
     if (detection.selectedOptionId === NAVIGATION_OPTION_IDS.CHANGE_OPTIONS) {
+      if (!isAuthValid(sessionState)) {
+        return initiateOtpStep(sessionState, language, undefined, requestId);
+      }
       if (currentState === 'COLLECTION_RESULT') {
         return openCollectionPeriodSelection(sessionState, language, requestId);
       }
@@ -832,6 +841,9 @@ async function resolveConversationActions(
   }
 
   if (detection.intent === 'NAV_BACK') {
+    if (!isAuthValid(sessionState)) {
+      return initiateOtpStep(sessionState, language, undefined, requestId);
+    }
     if (currentState === 'COLLECTION_RESULT') {
       return openCollectionPeriodSelection(sessionState, language, requestId);
     }

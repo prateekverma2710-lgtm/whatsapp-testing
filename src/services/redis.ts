@@ -485,12 +485,12 @@ export class RedisService {
     messageId: string,
     processingStatus: string,
     intent?: string
-  ): Promise<void> {
+  ): Promise<ConversationState | null> {
     const normalized = normalizePhoneNumber(phone);
-    if (!normalized) return;
+    if (!normalized) return null;
 
     const existing = await this.getConversation(normalized);
-    if (!existing) return;
+    if (!existing) return null;
 
     const updatedMessages = existing.recentMessages.map((msg) =>
       msg.id === messageId
@@ -515,9 +515,16 @@ export class RedisService {
     };
 
     await this.saveConversationState(normalized, updated);
+    return updated;
   }
 
   public async updateMessageStatus(status: WebhookMessageStatus): Promise<void> {
+    const normalized = normalizePhoneNumber(status.recipient_id);
+    if (!normalized) return;
+
+    const existing = await this.getConversation(normalized);
+    if (!existing) return;
+
     const client = this.getClient();
     const statusKey = `${STATUS_PREFIX}${status.id}`;
 
@@ -527,12 +534,6 @@ export class RedisService {
       'EX',
       env.CONVERSATION_TTL_SECONDS
     );
-
-    const normalized = normalizePhoneNumber(status.recipient_id);
-    if (!normalized) return;
-
-    const existing = await this.getConversation(normalized);
-    if (!existing) return;
 
     const updatedMessages = existing.recentMessages.map((msg) =>
       msg.id === status.id

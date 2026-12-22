@@ -198,12 +198,14 @@ async function handleIncomingMessage(
       }
     }
 
-    const metaPrompts = await getMetaIcebreakerPrompts(phoneNumberId, requestId);
-    const detection = detectIntent(parsed, metaPrompts, undefined, {
+    const intentContext = {
       hasActiveSession: sessionCheck.active,
       currentState: currentState?.conversationState,
       validInteractiveMessageIds: currentState?.interactiveMessageIds,
-    });
+    };
+
+    let metaPrompts: string[] = [];
+    let detection = detectIntent(parsed, metaPrompts, undefined, intentContext);
 
     if (!sessionCheck.active && detection.intent !== 'GREETING') {
       logger.info(
@@ -218,6 +220,16 @@ async function handleIncomingMessage(
         'Ignoring message without active session: waiting for hi/hey/hello/namaste'
       );
       return;
+    }
+
+    if (
+      sessionCheck.active &&
+      (detection.intent === 'FALLBACK' || detection.intent === 'INVALID_SELECTION')
+    ) {
+      metaPrompts = await getMetaIcebreakerPrompts(phoneNumberId, requestId);
+      if (metaPrompts.length > 0) {
+        detection = detectIntent(parsed, metaPrompts, undefined, intentContext);
+      }
     }
 
     // If customer greets ("Hi" / "Hey" / "Hello" / "Namaste") during an existing session,
@@ -292,9 +304,7 @@ async function handleIncomingMessage(
       requestId,
     });
 
-    const latestState = await redisService.getConversation(parsed.from).catch(() => null);
-
-    await redisService
+    const latestState = await redisService
       .updateMessageProcessingStatus(parsed.from, parsed.id, finalStatus, detection.intent)
       .catch((err) => {
         logger.warn(
@@ -308,6 +318,7 @@ async function handleIncomingMessage(
           },
           'Failed to update incoming message processing status in Redis'
         );
+        return null;
       });
 
     logger.info(

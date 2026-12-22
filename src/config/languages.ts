@@ -176,7 +176,7 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       `⏱️ Please wait *${remainingSeconds} seconds* before requesting a new OTP.`,
     otpResendButtonTitle: '🔄 Resend OTP',
     collectionPrompt:
-      '📊 *Collection Summary*\nMultiple date ranges are available to fetch your collections.\nPlease select a period below to continue: 👇',
+      '📊 *Collection Summary*\nTo fetch your collections, please select a period below to continue: 👇',
     collectionButtonLabel: 'Select Period',
     collectionSectionTitle: 'Collection Periods',
     collectionPeriodOptions: [
