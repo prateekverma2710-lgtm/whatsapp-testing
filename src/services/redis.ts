@@ -522,39 +522,41 @@ export class RedisService {
     const normalized = normalizePhoneNumber(status.recipient_id);
     if (!normalized) return;
 
-    const existing = await this.getConversation(normalized);
-    if (!existing) return;
+    await this.withPhoneLock(normalized, async () => {
+      const existing = await this.getConversation(normalized);
+      if (!existing) return;
 
-    const client = this.getClient();
-    const statusKey = `${STATUS_PREFIX}${status.id}`;
+      const client = this.getClient();
+      const statusKey = `${STATUS_PREFIX}${status.id}`;
 
-    await client.set(
-      statusKey,
-      JSON.stringify(status),
-      'EX',
-      env.CONVERSATION_TTL_SECONDS
-    );
+      await client.set(
+        statusKey,
+        JSON.stringify(status),
+        'EX',
+        env.CONVERSATION_TTL_SECONDS
+      );
 
-    const updatedMessages = existing.recentMessages.map((msg) =>
-      msg.id === status.id
-        ? {
-            ...msg,
-            status: status.status,
-            ...(status.errors ? { errors: status.errors } : {}),
-          }
-        : msg
-    );
+      const updatedMessages = existing.recentMessages.map((msg) =>
+        msg.id === status.id
+          ? {
+              ...msg,
+              status: status.status,
+              ...(status.errors ? { errors: status.errors } : {}),
+            }
+          : msg
+      );
 
-    const updated: ConversationState = {
-      ...existing,
-      lastDeliveryStatus:
-        existing.lastOutgoingMessageId === status.id
-          ? status.status
-          : existing.lastDeliveryStatus,
-      recentMessages: updatedMessages,
-    };
+      const updated: ConversationState = {
+        ...existing,
+        lastDeliveryStatus:
+          existing.lastOutgoingMessageId === status.id
+            ? status.status
+            : existing.lastDeliveryStatus,
+        recentMessages: updatedMessages,
+      };
 
-    await this.saveConversationState(normalized, updated);
+      await this.saveConversationState(normalized, updated);
+    });
   }
 
   public async getMessageStatus(

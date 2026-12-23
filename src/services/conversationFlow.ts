@@ -234,6 +234,7 @@ async function initiateOtpStep(
     state,
     'OTP_PENDING',
     {
+      language,
       pendingProtectedAction,
       otpVerified: false,
       otpExpiresAt: dispatchResult.expiresAtIso,

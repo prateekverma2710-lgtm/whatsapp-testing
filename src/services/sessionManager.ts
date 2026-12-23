@@ -6,7 +6,7 @@ import { metaGraphApi } from './metaGraphApi';
 import { isRecipientPermitted } from './recipientPolicy';
 import { redisService } from './redis';
 
-const SESSION_SWEEP_INTERVAL_MS = 30_000;
+const SESSION_SWEEP_INTERVAL_MS = 60_000;
 const CUSTOMER_SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 let sweepTimer: NodeJS.Timeout | null = null;
@@ -97,6 +97,7 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
               event: 'whatsapp.session.closed',
               sessionId,
               phone: maskedPhone,
+              language: conversation.language ?? 'en',
               closingMessageId: response.messages?.[0]?.id,
               reason: 'inactivity_timeout',
               idleTimeoutSeconds: env.SESSION_IDLE_TIMEOUT_SECONDS,
@@ -109,6 +110,7 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
               event: 'whatsapp.session.close_notification_failed',
               sessionId,
               phone: maskedPhone,
+              language: conversation.language ?? 'en',
               error: formatErrorForLog(err),
             },
             'Inactive WhatsApp session purged, but closing thank-you message failed'
@@ -120,6 +122,7 @@ export async function sweepExpiredSessions(nowMs = Date.now()): Promise<void> {
             event: 'whatsapp.session.closed',
             sessionId,
             phone: maskedPhone,
+            language: conversation.language ?? 'en',
             reason: 'inactivity_timeout',
             notificationSent: false,
             autoReplyEnabled: env.AUTO_REPLY_ENABLED,
