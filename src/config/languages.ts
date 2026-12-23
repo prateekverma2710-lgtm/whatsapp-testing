@@ -95,12 +95,10 @@ export const WELCOME_MESSAGES = {
     {
       id: LANGUAGE_OPTION_IDS.EN,
       title: 'English',
-      description: 'Continue in English',
     },
     {
       id: LANGUAGE_OPTION_IDS.HI,
       title: 'Hindi',
-      description: 'हिन्दी में जारी रखें',
     },
   ] satisfies readonly MenuOptionSpec[],
 } as const;
