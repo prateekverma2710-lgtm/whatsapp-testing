@@ -522,7 +522,10 @@ async function resolveConversationActions(
         'Restarting conversation after stale menu selection'
       );
       await transitionState(sessionState, 'LANGUAGE_SELECTION', {}, requestId);
-      return buildWelcomeLanguageSequence(pack.staleSessionNotice);
+      return buildWelcomeLanguageSequence(pack.staleSessionNotice, {
+        includeLogo: false,
+        includeWelcome: false,
+      });
     }
 
     await transitionState(sessionState, 'MAIN_MENU', {}, requestId);
@@ -583,7 +586,10 @@ async function resolveConversationActions(
 
     if (!sessionState.language) {
       await transitionState(sessionState, 'LANGUAGE_SELECTION', {}, requestId);
-      return buildWelcomeLanguageSequence(icebreakerResult.replyText);
+      return buildWelcomeLanguageSequence(icebreakerResult.replyText, {
+        includeLogo: false,
+        includeWelcome: false,
+      });
     }
 
     await transitionState(sessionState, 'MAIN_MENU', {}, requestId);
@@ -592,7 +598,10 @@ async function resolveConversationActions(
 
   // If language hasn't been selected yet, guide user to language selection first
   if (!sessionState.language && currentState === 'LANGUAGE_SELECTION') {
-    return buildWelcomeLanguageSequence(pack.invalidSelectionPrompt);
+    return buildWelcomeLanguageSequence(pack.invalidSelectionPrompt, {
+      includeLogo: false,
+      includeWelcome: false,
+    });
   }
 
   if (detection.intent === 'SELECT_MENU_OPTION' && detection.selectedOptionId) {
@@ -859,7 +868,11 @@ async function resolveConversationActions(
     case 'LANGUAGE_SELECTION':
       await transitionState(sessionState, 'LANGUAGE_SELECTION', {}, requestId);
       return buildWelcomeLanguageSequence(
-        sessionState.language ? pack.invalidSelectionPrompt : undefined
+        sessionState.language ? pack.invalidSelectionPrompt : undefined,
+        {
+          includeLogo: false,
+          includeWelcome: currentState === 'WELCOME',
+        }
       );
     case 'ADDITIONAL_OPTIONS':
       return buildAdditionalOptionsActions(language, pack.invalidSelectionPrompt);

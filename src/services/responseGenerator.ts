@@ -87,32 +87,44 @@ function buttonsAction(
 }
 
 const DEFAULT_PAYYANTRA_LOGO_URL =
-  'https://whatsapp-testing-a43r.onrender.com/assets/payyantra-logo.png';
+  'https://whatsapp-testing-a43r.onrender.com/assets/payyantra-logo.png?v=2';
+
+const WHATSAPP_INTERACTIVE_BODY_MAX_LENGTH = 1024;
+
+function combineBodyText(...parts: Array<string | undefined>): string {
+  return parts
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part))
+    .join('\n\n');
+}
 
 export function buildWelcomeLanguageSequence(
-  prefixText?: string
+  prefixText?: string,
+  options?: { includeLogo?: boolean; includeWelcome?: boolean }
 ): OutgoingConversationAction[] {
-  const actions: OutgoingConversationAction[] = [
-    {
+  const actions: OutgoingConversationAction[] = [];
+  const includeLogo = options?.includeLogo ?? true;
+  const includeWelcome = options?.includeWelcome ?? true;
+
+  if (includeLogo) {
+    actions.push({
       kind: 'image',
       image: {
         link: DEFAULT_PAYYANTRA_LOGO_URL,
-        caption: WELCOME_MESSAGES.logoCaption,
       },
       optional: true,
       recordType: 'image',
       preview: `[Logo: ${WELCOME_MESSAGES.logoCaption}]`,
-    },
-  ];
-
-  if (prefixText) {
-    actions.push(textAction(prefixText));
+    });
   }
 
   actions.push(
-    textAction(WELCOME_MESSAGES.welcomeMessage),
     listAction({
-      bodyText: WELCOME_MESSAGES.languagePrompt,
+      bodyText: combineBodyText(
+        prefixText,
+        includeWelcome ? WELCOME_MESSAGES.welcomeMessage : undefined,
+        WELCOME_MESSAGES.languagePrompt
+      ),
       buttonLabel: WELCOME_MESSAGES.languageListButton,
       sectionTitle: WELCOME_MESSAGES.languageListSectionTitle,
       options: WELCOME_MESSAGES.languageOptions,
@@ -128,25 +140,19 @@ export function buildMainMenuActions(
   options?: { includeGreeting?: boolean; prefixText?: string }
 ): OutgoingConversationAction[] {
   const pack = getLanguagePack(language);
-  const actions: OutgoingConversationAction[] = [];
+  const menuBody = options?.includeGreeting
+    ? pack.greetingAfterLanguage
+    : pack.mainMenuBody;
 
-  if (options?.prefixText) {
-    actions.push(textAction(options.prefixText));
-  }
-
-  actions.push(
+  return [
     listAction({
-      bodyText: options?.includeGreeting
-        ? pack.greetingAfterLanguage
-        : pack.mainMenuBody,
+      bodyText: combineBodyText(options?.prefixText, menuBody),
       buttonLabel: pack.mainMenuButtonLabel,
       sectionTitle: pack.mainMenuSectionTitle,
       options: pack.mainMenuOptions,
       previewLabel: `Main Menu (${pack.code})`,
-    })
-  );
-
-  return actions;
+    }),
+  ];
 }
 
 export function buildAdditionalOptionsActions(
@@ -154,22 +160,16 @@ export function buildAdditionalOptionsActions(
   prefixText?: string
 ): OutgoingConversationAction[] {
   const pack = getLanguagePack(language);
-  const actions: OutgoingConversationAction[] = [];
-  if (prefixText) {
-    actions.push(textAction(prefixText));
-  }
 
-  actions.push(
+  return [
     listAction({
-      bodyText: pack.additionalOptionsBody,
+      bodyText: combineBodyText(prefixText, pack.additionalOptionsBody),
       buttonLabel: pack.additionalOptionsButtonLabel,
       sectionTitle: pack.additionalOptionsSectionTitle,
       options: pack.additionalOptions,
       previewLabel: `Additional Options (${pack.code})`,
-    })
-  );
-
-  return actions;
+    }),
+  ];
 }
 
 export function buildOtpPromptActions(
@@ -191,23 +191,16 @@ export function buildCollectionPeriodActions(
   prefixText?: string
 ): OutgoingConversationAction[] {
   const pack = getLanguagePack(language);
-  const actions: OutgoingConversationAction[] = [];
 
-  if (prefixText) {
-    actions.push(textAction(prefixText));
-  }
-
-  actions.push(
+  return [
     listAction({
-      bodyText: pack.collectionPrompt,
+      bodyText: combineBodyText(prefixText, pack.collectionPrompt),
       buttonLabel: pack.collectionButtonLabel,
       sectionTitle: pack.collectionSectionTitle,
       options: pack.collectionPeriodOptions,
       previewLabel: `Collection Periods (${pack.code})`,
-    })
-  );
-
-  return actions;
+    }),
+  ];
 }
 
 export function buildNavigationResultActions(
@@ -215,18 +208,17 @@ export function buildNavigationResultActions(
   resultMessages: readonly string[]
 ): OutgoingConversationAction[] {
   const pack = getLanguagePack(language);
+  const combinedBody = combineBodyText(...resultMessages);
+  const navButtons = [
+    { id: NAVIGATION_OPTION_IDS.CHANGE_OPTIONS, title: pack.navChangeOptionsTitle },
+    { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
+  ];
+
+  if (combinedBody && combinedBody.length <= WHATSAPP_INTERACTIVE_BODY_MAX_LENGTH) {
+    return [buttonsAction(combinedBody, navButtons, `Navigation (${pack.code})`)];
+  }
+
   const actions: OutgoingConversationAction[] = resultMessages.map((msg) => textAction(msg));
-
-  actions.push(
-    buttonsAction(
-      pack.navigationBody,
-      [
-        { id: NAVIGATION_OPTION_IDS.CHANGE_OPTIONS, title: pack.navChangeOptionsTitle },
-        { id: NAVIGATION_OPTION_IDS.MAIN_MENU, title: pack.navMainMenuTitle },
-      ],
-      `Navigation (${pack.code})`
-    )
-  );
-
+  actions.push(buttonsAction(pack.navigationBody, navButtons, `Navigation (${pack.code})`));
   return actions;
 }
