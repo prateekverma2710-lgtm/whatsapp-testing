@@ -24,7 +24,7 @@ const envSchema = z.object({
   META_APP_ID: z.string().default(''),
   META_WABA_ID: z.string().default(''),
   META_PHONE_NUMBER_ID: z.string().default(''),
-  META_GRAPH_API_VERSION: z.string().default('v22.0'),
+  META_GRAPH_API_VERSION: z.string().default('v27.0'),
   META_API_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
   META_API_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
 

@@ -12,7 +12,7 @@ services:
       - key: PORT
         value: 8080
       - key: META_GRAPH_API_VERSION
-        value: v22.0
+        value: v27.0
       - key: ADMIN_API_KEY
         generateValue: true
       - key: META_ACCESS_TOKEN

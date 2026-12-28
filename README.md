@@ -70,7 +70,7 @@ Fill in the variables:
 - `META_APP_ID`: Your Meta App ID.
 - `META_WABA_ID`: Your WhatsApp Business Account ID.
 - `META_PHONE_NUMBER_ID`: Your registered company WhatsApp Phone Number ID.
-- `META_GRAPH_API_VERSION`: e.g., `v22.0`.
+- `META_GRAPH_API_VERSION`: e.g., `v27.0`.
 - `META_API_TIMEOUT_MS`: Optional Graph API request timeout in milliseconds (default `15000`).
 - `META_API_MAX_RETRIES`: Optional retry count for transient Graph API errors (default `2`, max `5`).
 - `REDIS_URL`: Local Redis (`redis://localhost:6379`) or Render external Redis URL (`rediss://...`).
