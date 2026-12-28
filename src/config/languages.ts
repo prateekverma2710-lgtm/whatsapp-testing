@@ -89,7 +89,7 @@ export interface LanguagePack {
 export const WELCOME_MESSAGES = {
   logoCaption: 'PayYantra Innovations Pvt Ltd',
   welcomeMessage:
-    '👋 *Welcome to PayYantra Innovations*\nPayment Orchestration Platform.',
+    '👋 *Welcome to PayYantra Innovations*\nPayment Orchestration Platform\nSimplifying collections, settlements, and digital payments for merchants.',
   languagePrompt: '🌐 Please select your preferred language:',
   languageListButton: 'Select Language',
   languageListSectionTitle: 'Languages',
