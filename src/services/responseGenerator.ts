@@ -186,21 +186,42 @@ export function buildOtpPromptActions(
   ];
 }
 
+function buildPeriodSelectionActions(
+  language: SupportedLanguage,
+  kind: 'collection' | 'settlement',
+  prefixText?: string
+): OutgoingConversationAction[] {
+  const pack = getLanguagePack(language);
+  const isSettlement = kind === 'settlement';
+
+  return [
+    listAction({
+      bodyText: combineBodyText(
+        prefixText,
+        isSettlement ? pack.settlementPrompt : pack.collectionPrompt
+      ),
+      buttonLabel: pack.collectionButtonLabel,
+      sectionTitle: isSettlement
+        ? pack.settlementSectionTitle
+        : pack.collectionSectionTitle,
+      options: pack.collectionPeriodOptions,
+      previewLabel: `${isSettlement ? 'Settlement' : 'Collection'} Periods (${pack.code})`,
+    }),
+  ];
+}
+
 export function buildCollectionPeriodActions(
   language: SupportedLanguage,
   prefixText?: string
 ): OutgoingConversationAction[] {
-  const pack = getLanguagePack(language);
+  return buildPeriodSelectionActions(language, 'collection', prefixText);
+}
 
-  return [
-    listAction({
-      bodyText: combineBodyText(prefixText, pack.collectionPrompt),
-      buttonLabel: pack.collectionButtonLabel,
-      sectionTitle: pack.collectionSectionTitle,
-      options: pack.collectionPeriodOptions,
-      previewLabel: `Collection Periods (${pack.code})`,
-    }),
-  ];
+export function buildSettlementPeriodActions(
+  language: SupportedLanguage,
+  prefixText?: string
+): OutgoingConversationAction[] {
+  return buildPeriodSelectionActions(language, 'settlement', prefixText);
 }
 
 export function buildNavigationResultActions(

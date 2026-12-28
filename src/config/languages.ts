@@ -65,6 +65,8 @@ export interface LanguagePack {
   collectionPrompt: string;
   collectionButtonLabel: string;
   collectionSectionTitle: string;
+  settlementPrompt: string;
+  settlementSectionTitle: string;
   collectionPeriodOptions: readonly MenuOptionSpec<CollectionPeriodId>[];
   collectionResultTemplate: (fields: {
     periodTitle: string;
@@ -108,7 +110,7 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
     code: 'en',
     label: 'English',
     greetingAfterLanguage:
-      '🙏 *Namaste!*\nSelect an option to continue:',
+      '🙏 *Namaste!*\nWelcome to your PayYantra Merchant Assistant. ✨\nYou can effortlessly track collections, review settlements, and access merchant support right here.\nPlease select an option below to continue.',
     mainMenuBody: '📌 *Main Menu*\nSelect an option:',
     mainMenuButtonLabel: 'Main Menu',
     mainMenuSectionTitle: 'Services',
@@ -168,6 +170,9 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       '📊 *Collection Summary*\nSelect a period:',
     collectionButtonLabel: 'Select Period',
     collectionSectionTitle: 'Collection Periods',
+    settlementPrompt:
+      '💸 *Settlement Summary*\nSelect a period:',
+    settlementSectionTitle: 'Settlement Periods',
     collectionPeriodOptions: [
       { id: 'PERIOD_TODAY', title: 'Today' },
       { id: 'PERIOD_YESTERDAY', title: 'Yesterday' },
@@ -202,7 +207,7 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
     code: 'hi',
     label: 'Hindi',
     greetingAfterLanguage:
-      '🙏 *नमस्ते!*\nआगे बढ़ने के लिए एक विकल्प चुनें:',
+      '🙏 *नमस्ते!*\nआपके PayYantra मर्चेंट असिस्टेंट में स्वागत है। ✨\nआप यहाँ अपने कलेक्शन ट्रैक कर सकते हैं, सेटलमेंट देख सकते हैं और मर्चेंट सहायता प्राप्त कर सकते हैं।\nआगे बढ़ने के लिए कृपया नीचे से एक विकल्प चुनें।',
     mainMenuBody: '📌 *मुख्य मेनू*\nएक विकल्प चुनें:',
     mainMenuButtonLabel: 'मुख्य मेनू',
     mainMenuSectionTitle: 'सेवाएं',
@@ -262,6 +267,9 @@ export const LANGUAGE_PACKS: Record<SupportedLanguage, LanguagePack> = {
       '📊 *कलेक्शन सारांश*\nअवधि चुनें:',
     collectionButtonLabel: 'अवधि चुनें',
     collectionSectionTitle: 'कलेक्शन अवधि',
+    settlementPrompt:
+      '💸 *सेटलमेंट सारांश*\nअवधि चुनें:',
+    settlementSectionTitle: 'सेटलमेंट अवधि',
     collectionPeriodOptions: [
       { id: 'PERIOD_TODAY', title: 'आज' },
       { id: 'PERIOD_YESTERDAY', title: 'कल (बीता हुआ)' },

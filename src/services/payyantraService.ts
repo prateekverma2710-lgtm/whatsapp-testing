@@ -230,6 +230,8 @@ export class UnconfiguredPayYantraCollectionService implements PayYantraCollecti
 export interface SettlementSummaryRequest {
   phone: string;
   sessionId: string;
+  period: CollectionPeriodId;
+  dateRange: DateRangeSelection;
   language: SupportedLanguage;
   requestId?: string;
 }
@@ -257,6 +259,10 @@ export class UnconfiguredPayYantraSettlementService implements PayYantraSettleme
         requestId: request.requestId,
         sessionId: request.sessionId,
         phone: maskPhoneNumber(request.phone),
+        period: request.period,
+        startDate: request.dateRange.startDate,
+        endDate: request.dateRange.endDate,
+        timezone: request.dateRange.timezone,
         hasBaseUrl: config.baseUrl.length > 0,
         hasApiKey: config.apiKey.length > 0,
       },

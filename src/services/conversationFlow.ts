@@ -33,6 +33,7 @@ import {
   buildMainMenuActions,
   buildNavigationResultActions,
   buildOtpPromptActions,
+  buildSettlementPeriodActions,
   buildWelcomeLanguageSequence,
   type OutgoingConversationAction,
 } from './responseGenerator';
@@ -373,17 +374,35 @@ async function executeCollectionWorkflow(
 async function executeSettlementWorkflow(
   state: ConversationState,
   language: SupportedLanguage,
+  period: CollectionPeriodId,
   requestId?: string,
   prefixMessage?: string
 ): Promise<OutgoingConversationAction[]> {
   const pack = getLanguagePack(language);
+  const dateRange = calculateCollectionDateRange(period);
   const maskedPhone = maskPhoneNumber(state.phone);
 
-  const menuState = await transitionState(
+  logger.info(
+    {
+      event: 'whatsapp.settlement.period.selected',
+      requestId,
+      sessionId: state.sessionId,
+      phone: maskedPhone,
+      period,
+      startDate: dateRange.startDate,
+      endDate: dateRange.endDate,
+      timezone: dateRange.timezone,
+    },
+    'Settlement period selected'
+  );
+
+  await transitionState(
     state,
-    'SETTLEMENT_MENU',
+    'SETTLEMENT_RESULT',
     {
       selectedMenuOption: MAIN_MENU_OPTION_IDS.SETTLEMENT,
+      selectedCollectionPeriod: period,
+      selectedDateRange: dateRange,
     },
     requestId
   );
@@ -392,18 +411,21 @@ async function executeSettlementWorkflow(
     {
       event: 'whatsapp.settlement.fetch.started',
       requestId,
-      sessionId: menuState.sessionId,
+      sessionId: state.sessionId,
       phone: maskedPhone,
+      period,
+      startDate: dateRange.startDate,
+      endDate: dateRange.endDate,
     },
     'Fetching settlement summary'
   );
-
-  await transitionState(menuState, 'SETTLEMENT_RESULT', {}, requestId);
 
   try {
     const response = await payyantraSettlementService.fetchSettlementSummary({
       phone: state.phone,
       sessionId: state.sessionId ?? '',
+      period,
+      dateRange,
       language,
       requestId,
     });
@@ -433,23 +455,35 @@ async function executeSettlementWorkflow(
   return buildNavigationResultActions(language, messages);
 }
 
-async function openCollectionPeriodSelection(
+async function openPeriodSelection(
   state: ConversationState,
   language: SupportedLanguage,
+  kind: 'collection' | 'settlement',
   requestId?: string,
   prefixText?: string
 ): Promise<OutgoingConversationAction[]> {
+  const isSettlement = kind === 'settlement';
+  const menuId = isSettlement
+    ? MAIN_MENU_OPTION_IDS.SETTLEMENT
+    : MAIN_MENU_OPTION_IDS.COLLECTION;
+
   if (!isAuthValid(state)) {
-    return initiateOtpStep(state, language, MAIN_MENU_OPTION_IDS.COLLECTION, requestId);
+    return initiateOtpStep(state, language, menuId, requestId);
   }
 
   await transitionState(
     state,
-    'COLLECTION_PERIOD_SELECTION',
-    { selectedMenuOption: MAIN_MENU_OPTION_IDS.COLLECTION },
+    isSettlement ? 'SETTLEMENT_MENU' : 'COLLECTION_PERIOD_SELECTION',
+    {
+      pendingProtectedAction: undefined,
+      selectedMenuOption: menuId,
+    },
     requestId
   );
-  return buildCollectionPeriodActions(language, prefixText);
+
+  return isSettlement
+    ? buildSettlementPeriodActions(language, prefixText)
+    : buildCollectionPeriodActions(language, prefixText);
 }
 
 async function handleProtectedMenuSelection(
@@ -458,15 +492,12 @@ async function handleProtectedMenuSelection(
   menuId: 'MENU_COLLECTION' | 'MENU_SETTLEMENT',
   requestId?: string
 ): Promise<OutgoingConversationAction[]> {
-  if (menuId === MAIN_MENU_OPTION_IDS.COLLECTION) {
-    return openCollectionPeriodSelection(state, language, requestId);
-  }
-
-  if (!isAuthValid(state)) {
-    return initiateOtpStep(state, language, menuId, requestId);
-  }
-
-  return executeSettlementWorkflow(state, language, requestId);
+  return openPeriodSelection(
+    state,
+    language,
+    menuId === MAIN_MENU_OPTION_IDS.SETTLEMENT ? 'settlement' : 'collection',
+    requestId
+  );
 }
 
 async function resolveConversationActions(
@@ -785,18 +816,17 @@ async function resolveConversationActions(
     const successText = pack.otpVerifiedSuccess(env.OTP_SESSION_TTL_MINUTES);
     const pendingAction = sessionState.pendingProtectedAction;
 
-    if (pendingAction === MAIN_MENU_OPTION_IDS.COLLECTION) {
-      await transitionState(
+    if (
+      pendingAction === MAIN_MENU_OPTION_IDS.COLLECTION ||
+      pendingAction === MAIN_MENU_OPTION_IDS.SETTLEMENT
+    ) {
+      return openPeriodSelection(
         verifiedState,
-        'COLLECTION_PERIOD_SELECTION',
-        { pendingProtectedAction: undefined, selectedMenuOption: pendingAction },
-        requestId
+        language,
+        pendingAction === MAIN_MENU_OPTION_IDS.SETTLEMENT ? 'settlement' : 'collection',
+        requestId,
+        successText
       );
-      return buildCollectionPeriodActions(language, successText);
-    }
-
-    if (pendingAction === MAIN_MENU_OPTION_IDS.SETTLEMENT) {
-      return executeSettlementWorkflow(verifiedState, language, requestId, successText);
     }
 
     await transitionState(verifiedState, 'MAIN_MENU', {}, requestId);
@@ -807,11 +837,28 @@ async function resolveConversationActions(
   }
 
   if (detection.intent === 'SELECT_COLLECTION_PERIOD' && detection.selectedPeriod) {
+    const isSettlementFlow =
+      currentState === 'SETTLEMENT_MENU' ||
+      currentState === 'SETTLEMENT_RESULT' ||
+      (sessionState.selectedMenuOption === MAIN_MENU_OPTION_IDS.SETTLEMENT &&
+        currentState !== 'COLLECTION_PERIOD_SELECTION');
+
     if (!isAuthValid(sessionState)) {
       return initiateOtpStep(
         sessionState,
         language,
-        MAIN_MENU_OPTION_IDS.COLLECTION,
+        isSettlementFlow
+          ? MAIN_MENU_OPTION_IDS.SETTLEMENT
+          : MAIN_MENU_OPTION_IDS.COLLECTION,
+        requestId
+      );
+    }
+
+    if (isSettlementFlow) {
+      return executeSettlementWorkflow(
+        sessionState,
+        language,
+        detection.selectedPeriod,
         requestId
       );
     }
@@ -838,7 +885,10 @@ async function resolveConversationActions(
         return initiateOtpStep(sessionState, language, undefined, requestId);
       }
       if (currentState === 'COLLECTION_RESULT') {
-        return openCollectionPeriodSelection(sessionState, language, requestId);
+        return openPeriodSelection(sessionState, language, 'collection', requestId);
+      }
+      if (currentState === 'SETTLEMENT_RESULT') {
+        return openPeriodSelection(sessionState, language, 'settlement', requestId);
       }
 
       if (currentState === 'ADDITIONAL_OPTIONS') {
@@ -855,7 +905,10 @@ async function resolveConversationActions(
       return initiateOtpStep(sessionState, language, undefined, requestId);
     }
     if (currentState === 'COLLECTION_RESULT') {
-      return openCollectionPeriodSelection(sessionState, language, requestId);
+      return openPeriodSelection(sessionState, language, 'collection', requestId);
+    }
+    if (currentState === 'SETTLEMENT_RESULT') {
+      return openPeriodSelection(sessionState, language, 'settlement', requestId);
     }
 
     await transitionState(sessionState, 'MAIN_MENU', {}, requestId);
@@ -879,9 +932,18 @@ async function resolveConversationActions(
     case 'OTP_PENDING':
       return buildOtpPromptActions(language, pack.otpInvalidFormat);
     case 'COLLECTION_PERIOD_SELECTION':
-      return openCollectionPeriodSelection(
+      return openPeriodSelection(
         sessionState,
         language,
+        'collection',
+        requestId,
+        pack.invalidSelectionPrompt
+      );
+    case 'SETTLEMENT_MENU':
+      return openPeriodSelection(
+        sessionState,
+        language,
+        'settlement',
         requestId,
         pack.invalidSelectionPrompt
       );
