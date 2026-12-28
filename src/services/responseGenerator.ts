@@ -25,6 +25,7 @@ export type OutgoingConversationAction =
       kind: 'interactive_buttons';
       bodyText: string;
       buttons: Array<{ id: string; title: string }>;
+      headerImage?: { link?: string; id?: string };
       recordType: 'interactive:button';
       preview: string;
     }
@@ -75,19 +76,21 @@ function listAction(params: {
 function buttonsAction(
   bodyText: string,
   buttons: Array<{ id: string; title: string }>,
-  previewLabel: string
+  previewLabel: string,
+  headerImage?: { link?: string; id?: string }
 ): OutgoingConversationAction {
   return {
     kind: 'interactive_buttons',
     bodyText,
     buttons,
+    ...(headerImage ? { headerImage } : {}),
     recordType: 'interactive:button',
     preview: `[${previewLabel}: ${buttons.map((b) => b.title).join(' | ')}]`,
   };
 }
 
 const DEFAULT_PAYYANTRA_LOGO_URL =
-  'https://whatsapp-testing-a43r.onrender.com/assets/payyantra-logo.png?v=2';
+  'https://whatsapp-testing-a43r.onrender.com/assets/payyantra-logo.png?v=3';
 
 const WHATSAPP_INTERACTIVE_BODY_MAX_LENGTH = 1024;
 
@@ -102,37 +105,31 @@ export function buildWelcomeLanguageSequence(
   prefixText?: string,
   options?: { includeLogo?: boolean; includeWelcome?: boolean }
 ): OutgoingConversationAction[] {
-  const actions: OutgoingConversationAction[] = [];
   const includeLogo = options?.includeLogo ?? true;
   const includeWelcome = options?.includeWelcome ?? true;
 
-  if (includeLogo) {
-    actions.push({
-      kind: 'image',
-      image: {
-        link: DEFAULT_PAYYANTRA_LOGO_URL,
-      },
-      optional: true,
-      recordType: 'image',
-      preview: `[Logo: ${WELCOME_MESSAGES.logoCaption}]`,
-    });
-  }
-
-  actions.push(
-    listAction({
-      bodyText: combineBodyText(
+  return [
+    buttonsAction(
+      combineBodyText(
         prefixText,
         includeWelcome ? WELCOME_MESSAGES.welcomeMessage : undefined,
         WELCOME_MESSAGES.languagePrompt
       ),
-      buttonLabel: WELCOME_MESSAGES.languageListButton,
-      sectionTitle: WELCOME_MESSAGES.languageListSectionTitle,
-      options: WELCOME_MESSAGES.languageOptions,
-      previewLabel: 'Language List',
-    })
-  );
+      WELCOME_MESSAGES.languageOptions.map((opt) => ({
+        id: opt.id,
+        title: opt.title,
+      })),
+      'Language Selection',
+      includeLogo ? { link: DEFAULT_PAYYANTRA_LOGO_URL } : undefined
+    ),
+  ];
+}
 
-  return actions;
+function withOptionalPrefix(
+  prefixText: string | undefined,
+  action: OutgoingConversationAction
+): OutgoingConversationAction[] {
+  return prefixText ? [textAction(prefixText), action] : [action];
 }
 
 export function buildMainMenuActions(
@@ -144,15 +141,16 @@ export function buildMainMenuActions(
     ? pack.greetingAfterLanguage
     : pack.mainMenuBody;
 
-  return [
+  return withOptionalPrefix(
+    options?.prefixText,
     listAction({
-      bodyText: combineBodyText(options?.prefixText, menuBody),
+      bodyText: menuBody,
       buttonLabel: pack.mainMenuButtonLabel,
       sectionTitle: pack.mainMenuSectionTitle,
       options: pack.mainMenuOptions,
       previewLabel: `Main Menu (${pack.code})`,
-    }),
-  ];
+    })
+  );
 }
 
 export function buildAdditionalOptionsActions(
@@ -161,15 +159,16 @@ export function buildAdditionalOptionsActions(
 ): OutgoingConversationAction[] {
   const pack = getLanguagePack(language);
 
-  return [
+  return withOptionalPrefix(
+    prefixText,
     listAction({
-      bodyText: combineBodyText(prefixText, pack.additionalOptionsBody),
+      bodyText: pack.additionalOptionsBody,
       buttonLabel: pack.additionalOptionsButtonLabel,
       sectionTitle: pack.additionalOptionsSectionTitle,
       options: pack.additionalOptions,
       previewLabel: `Additional Options (${pack.code})`,
-    }),
-  ];
+    })
+  );
 }
 
 export function buildOtpPromptActions(
@@ -194,20 +193,18 @@ function buildPeriodSelectionActions(
   const pack = getLanguagePack(language);
   const isSettlement = kind === 'settlement';
 
-  return [
+  return withOptionalPrefix(
+    prefixText,
     listAction({
-      bodyText: combineBodyText(
-        prefixText,
-        isSettlement ? pack.settlementPrompt : pack.collectionPrompt
-      ),
+      bodyText: isSettlement ? pack.settlementPrompt : pack.collectionPrompt,
       buttonLabel: pack.collectionButtonLabel,
       sectionTitle: isSettlement
         ? pack.settlementSectionTitle
         : pack.collectionSectionTitle,
       options: pack.collectionPeriodOptions,
       previewLabel: `${isSettlement ? 'Settlement' : 'Collection'} Periods (${pack.code})`,
-    }),
-  ];
+    })
+  );
 }
 
 export function buildCollectionPeriodActions(

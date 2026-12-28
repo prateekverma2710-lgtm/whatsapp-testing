@@ -448,8 +448,19 @@ export class MetaGraphApiService {
     to: string,
     bodyText: string,
     buttons: Array<{ id: string; title: string }>,
-    options?: { headerText?: string; footerText?: string; phoneNumberId?: string }
+    options?: {
+      headerText?: string;
+      headerImage?: { link?: string; id?: string };
+      footerText?: string;
+      phoneNumberId?: string;
+    }
   ): Promise<SendMessageResponse> {
+    const header = options?.headerImage
+      ? { type: 'image' as const, image: options.headerImage }
+      : options?.headerText
+        ? { type: 'text' as const, text: options.headerText }
+        : undefined;
+
     const payload: OutgoingMessagePayload = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
@@ -457,9 +468,7 @@ export class MetaGraphApiService {
       type: 'interactive',
       interactive: {
         type: 'button',
-        ...(options?.headerText
-          ? { header: { type: 'text', text: options.headerText } }
-          : {}),
+        ...(header ? { header } : {}),
         body: { text: bodyText },
         ...(options?.footerText ? { footer: { text: options.footerText } } : {}),
         action: {

@@ -62,7 +62,9 @@ export interface InteractiveButtonPayload {
   type: 'interactive';
   interactive: {
     type: 'button';
-    header?: { type: 'text'; text: string };
+    header?:
+      | { type: 'text'; text: string }
+      | { type: 'image'; image: { link?: string; id?: string } };
     body: { text: string };
     footer?: { text: string };
     action: {

@@ -129,6 +129,7 @@ async function dispatchOutgoingAction(
 
   if (action.kind === 'interactive_buttons') {
     return metaGraphApi.sendInteractiveButtons(recipient, action.bodyText, action.buttons, {
+      ...(action.headerImage ? { headerImage: action.headerImage } : {}),
       phoneNumberId,
     });
   }
